@@ -6,6 +6,7 @@ from src.schemas.compose import (
     SendEmailRequest,
     SendEmailResponse,
 )
+from src.services.account_service import get_session_credentials
 from src.services.email_service import send_email
 from src.services.template_service import render_template
 
@@ -38,9 +39,12 @@ def preview_email(payload: ComposePreviewRequest) -> ComposePreviewResponse:
 
 @router.post("/compose/send", response_model=SendEmailResponse)
 def send_compose_email(payload: SendEmailRequest) -> SendEmailResponse:
+    creds = get_session_credentials(payload.session_token)
+    if creds is None:
+        raise HTTPException(status_code=401, detail="Session expired. Please login again.")
     ok, message = send_email(
-        username=payload.email,
-        password=payload.app_password,
+        username=creds["email"],
+        password=creds["gmail_app_password"],
         to_email=payload.to_email,
         subject=payload.subject,
         body=payload.body,

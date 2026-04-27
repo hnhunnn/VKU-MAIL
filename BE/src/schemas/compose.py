@@ -22,8 +22,7 @@ class ComposePreviewResponse(BaseModel):
 
 
 class SendEmailRequest(BaseModel):
-    email: EmailStr
-    app_password: str = Field(min_length=1)
+    session_token: str = Field(min_length=1)
     to_email: EmailStr
     subject: str
     body: str

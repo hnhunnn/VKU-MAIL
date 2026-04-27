@@ -1,11 +1,10 @@
 from typing import List
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 
 class FetchEmailsRequest(BaseModel):
-    email: EmailStr
-    app_password: str = Field(min_length=1)
+    session_token: str = Field(min_length=1)
     limit: int = Field(default=5, ge=1, le=20)
 
 
