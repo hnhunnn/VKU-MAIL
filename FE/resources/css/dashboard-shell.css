@@ -1,0 +1,1418 @@
+.vku-app {
+  --dash-bg: #0b0d14;
+  --dash-surface: rgba(16, 20, 32, 0.72);
+  --dash-surface-2: rgba(22, 26, 40, 0.82);
+  --dash-border: rgba(255, 255, 255, 0.08);
+  --dash-text: #f3f4f8;
+  --dash-muted: #9ca3b8;
+  --dash-purple: #8b5cf6;
+  --dash-purple-soft: rgba(139, 92, 246, 0.22);
+  --dash-blue: #6366f1;
+  --dash-green: #34d399;
+  --dash-radius: 22px;
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  background: var(--dash-bg) url('/images/dashboard-bg.png') center / cover no-repeat fixed;
+  color: var(--dash-text);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  transition: background 0.45s ease, color 0.35s ease;
+}
+
+.vku-app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 10, 18, 0.15) 0%,
+    rgba(8, 10, 18, 0.05) 40%,
+    rgba(8, 10, 18, 0.2) 100%
+  );
+}
+
+.vku-app *,
+.vku-app *::before,
+.vku-app *::after {
+  box-sizing: border-box;
+}
+
+/* Sidebar */
+.vku-app .dash-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 100vh;
+  padding: 1.25rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  border-right: 1px solid var(--dash-border);
+  background: rgba(8, 10, 16, 0.45);
+  backdrop-filter: blur(14px);
+}
+
+.vku-app .dash-brand {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.75rem;
+  user-select: none;
+}
+
+.vku-app .dash-brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+  pointer-events: none;
+}
+
+.vku-app .dash-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+}
+
+.vku-app .dash-nav-btn {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--dash-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.vku-app .dash-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dash-text);
+}
+
+.vku-app .dash-nav-btn.active {
+  background: var(--dash-purple-soft);
+  border-color: rgba(139, 92, 246, 0.35);
+  color: #c4b5fd;
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+}
+
+.vku-app .dash-nav-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dash-purple);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.vku-app .dash-sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.vku-app .dash-lang-btn .dash-lang-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Main */
+.vku-app .dash-main {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: clamp(1.25rem, 2.5vw, 2rem) clamp(1rem, 2.5vw, 2rem) 2rem;
+}
+
+.vku-app .dash-toast {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.vku-app .dash-toast--success {
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  color: #6ee7b7;
+}
+
+.vku-app .dash-toast--danger {
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+
+/* Dashboard home */
+.vku-app .dashboard-home {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+  overflow: hidden;
+  padding-top: clamp(2.5rem, 6vh, 4.25rem);
+  padding-inline: clamp(1.5rem, 4vw, 3.5rem);
+  max-width: 1440px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.vku-app .dash-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-right: clamp(1.5rem, 10vw, 140px);
+}
+
+.vku-app .dash-greeting {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.5vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--dash-text);
+}
+
+.vku-app .dash-greeting-sub {
+  margin: 0.5rem 0 0;
+  max-width: 36rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--dash-muted);
+}
+
+.vku-app .dash-orb {
+  flex-shrink: 0;
+  width: clamp(72px, 10vw, 96px);
+  height: clamp(72px, 10vw, 96px);
+  visibility: hidden;
+}
+
+.vku-app .dash-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: clamp(0.85rem, 1.5vw, 1.15rem);
+  min-width: 0;
+  width: 100%;
+}
+
+.vku-app .dash-grid > * {
+  min-width: 0;
+}
+
+.vku-app .dash-card {
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius);
+  padding: 1.15rem 1.2rem;
+  backdrop-filter: blur(16px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vku-app .dash-card--span-4 { grid-column: span 4; }
+.vku-app .dash-card--span-5 { grid-column: span 5; }
+.vku-app .dash-card--span-3 { grid-column: span 3; }
+.vku-app .dash-card--span-7 { grid-column: span 7; }
+.vku-app .dash-card--span-5b { grid-column: span 5; }
+
+.vku-app .dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.vku-app .dash-card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--dash-text);
+}
+
+.vku-app .dash-card-meta {
+  font-size: 0.78rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .dash-email-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vku-app .dash-email-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vku-app .dash-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.vku-app .dash-email-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.vku-app .dash-line {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.4rem;
+}
+
+.vku-app .dash-line--short { width: 55%; }
+.vku-app .dash-line--mid { width: 78%; }
+.vku-app .dash-line--long { width: 92%; }
+
+.vku-app .dash-email-subject {
+  margin: 0 0 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--dash-text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.vku-app .dash-email-preview {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--dash-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  word-break: break-all;
+}
+
+.vku-app .dash-ai-banner {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.35), rgba(99, 102, 241, 0.28));
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #e9d5ff;
+  text-align: center;
+}
+
+.vku-app .dash-calendar {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.vku-app .dash-cal-row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.vku-app .dash-cal-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--dash-muted);
+  white-space: nowrap;
+}
+
+.vku-app .dash-cal-track {
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.vku-app .dash-cal-block {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 7px;
+  min-width: 12%;
+  display: flex;
+  align-items: center;
+  padding: 0 0.45rem;
+  overflow: hidden;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.vku-app .dash-cal-block-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  width: 100%;
+}
+
+.vku-app .dash-cal-block--purple {
+  background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+}
+
+.vku-app .dash-cal-block--blue {
+  background: linear-gradient(90deg, #6366f1, #818cf8);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+}
+
+.vku-app .dash-brief-visual {
+  height: 100px;
+  border-radius: 14px;
+  margin-bottom: 0.85rem;
+  background:
+    linear-gradient(180deg, rgba(139, 92, 246, 0.15), transparent),
+    linear-gradient(135deg, #1a1f2e, #12151f);
+  display: grid;
+  place-items: center;
+  color: var(--dash-muted);
+  padding: 0.75rem 1rem;
+}
+
+.vku-app .dash-brief-user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.vku-app .dash-brief-email {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--dash-text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vku-app .dash-brief-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.vku-app .dash-brief-list li {
+  font-size: 0.78rem;
+  color: var(--dash-muted);
+  padding-left: 0.85rem;
+  position: relative;
+}
+
+.vku-app .dash-brief-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dash-purple);
+}
+
+.vku-app .dash-link-btn {
+  margin-top: 0.85rem;
+  width: 100%;
+  border: 1px solid var(--dash-border);
+  border-radius: 12px;
+  padding: 0.6rem 0.85rem;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dash-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.vku-app .dash-link-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--dash-text);
+}
+
+.vku-app .dash-auto-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.vku-app .dash-auto-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.vku-app .dash-auto-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--dash-purple-soft);
+  display: grid;
+  place-items: center;
+  color: #c4b5fd;
+  flex-shrink: 0;
+}
+
+.vku-app .dash-auto-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.vku-app .dash-auto-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--dash-text);
+}
+
+.vku-app .dash-auto-schedule {
+  margin: 0.15rem 0 0;
+  font-size: 0.74rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .dash-pill {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: rgba(52, 211, 153, 0.15);
+  color: var(--dash-green);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  flex-shrink: 0;
+}
+
+.vku-app .dash-chart-layout {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 1.25rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.vku-app .dash-donut-wrap {
+  display: grid;
+  place-items: center;
+}
+
+.vku-app .dash-donut {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.2);
+}
+
+.vku-app .dash-donut-hole {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--dash-surface-2);
+  border: 1px solid var(--dash-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+}
+
+.vku-app .dash-donut-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #c4b5fd;
+  line-height: 1;
+}
+
+.vku-app .dash-donut-label {
+  font-size: 0.62rem;
+  color: var(--dash-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.vku-app .dash-chart-bars {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.vku-app .dash-bar-row {
+  min-width: 0;
+}
+
+.vku-app .dash-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.vku-app .dash-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--dash-text);
+}
+
+.vku-app .dash-bar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vku-app .dash-bar-count {
+  font-size: 0.72rem;
+  color: var(--dash-muted);
+  white-space: nowrap;
+}
+
+.vku-app .dash-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.vku-app .dash-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.vku-app .dash-bar-fill--urgent {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+.vku-app .dash-bar-fill--info {
+  background: linear-gradient(90deg, #6366f1, #818cf8);
+}
+
+.vku-app .dash-bar-fill--spam {
+  background: linear-gradient(90deg, #64748b, #94a3b8);
+}
+
+@media (max-width: 1100px) {
+  .vku-app .dash-chart-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+/* Calendar page */
+.vku-app .calendar-connect-card {
+  padding: 1rem 1.1rem;
+}
+
+.vku-app .calendar-connect-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.vku-app .calendar-connect-hint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--dash-text);
+  font-weight: 600;
+}
+
+.vku-app .calendar-connect-hint--warn {
+  color: #fbbf24;
+}
+
+.vku-app .calendar-connect-meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.74rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-connect-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.vku-app .calendar-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vku-app .calendar-btn--primary {
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  color: #fff;
+}
+
+.vku-app .calendar-btn--ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--dash-muted);
+  border: 1px solid var(--dash-border);
+}
+
+.vku-app .calendar-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.vku-app .calendar-empty {
+  margin: 0;
+  padding: 1rem 0.25rem;
+  font-size: 0.84rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-event-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.vku-app .calendar-delete-btn {
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vku-app .calendar-source-pill {
+  display: inline-flex;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.vku-app--day .calendar-btn--primary {
+  background: linear-gradient(90deg, #f59e0b, #fb923c);
+}
+
+.vku-app--day .calendar-btn--ghost {
+  background: rgba(255, 255, 255, 0.8);
+  color: #9a3412;
+}
+
+.vku-app--day .calendar-delete-btn {
+  color: #b91c1c;
+  background: rgba(254, 226, 226, 0.9);
+}
+
+.vku-app .calendar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.vku-app .calendar-page-head-card {
+  padding: 1.25rem 1.35rem;
+}
+
+.vku-app .calendar-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.vku-app .calendar-page-kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-page-date {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  color: var(--dash-text);
+}
+
+.vku-app .calendar-page-stats {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.vku-app .calendar-stat-pill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--dash-purple-soft);
+  color: var(--dash-text);
+  border: 1px solid var(--dash-border);
+}
+
+.vku-app .calendar-stat-pill--soft {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.vku-app .dash-calendar--full {
+  gap: 0.45rem;
+}
+
+.vku-app .dash-calendar--full .dash-cal-track {
+  height: 36px;
+}
+
+.vku-app .dash-calendar--scroll.dash-calendar--full {
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.vku-app .dash-calendar--scroll:not(.dash-calendar--full) {
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.vku-app .dash-cal-row--allday .dash-cal-label {
+  color: var(--dash-text);
+  font-weight: 600;
+}
+
+.vku-app .calendar-page-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.vku-app .calendar-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.vku-app .calendar-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--dash-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dash-text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vku-app .calendar-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.vku-app .calendar-today-btn {
+  align-self: flex-start;
+  border: 1px solid var(--dash-border);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vku-app .calendar-page-head-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.vku-app .calendar-view-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--dash-border);
+}
+
+.vku-app .calendar-view-tab {
+  border: none;
+  border-radius: 9px;
+  padding: 0.4rem 0.8rem;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vku-app .calendar-view-tab--active {
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  color: #fff;
+}
+
+.vku-app .calendar-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.vku-app .calendar-week-day {
+  min-height: 180px;
+  padding: 0.65rem 0.55rem;
+  border-radius: 12px;
+  border: 1px solid var(--dash-border);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.vku-app .calendar-week-day--today {
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.25);
+}
+
+.vku-app .calendar-week-day--selected {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.vku-app .calendar-week-day-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--dash-text);
+}
+
+.vku-app .calendar-week-empty {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-week-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.vku-app .calendar-week-event {
+  padding: 0.3rem 0.4rem;
+  border-radius: 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vku-app .calendar-week-event--purple {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+}
+
+.vku-app .calendar-week-event--blue {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+.vku-app .calendar-month-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.vku-app .calendar-month-weekdays,
+.vku-app .calendar-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.vku-app .calendar-month-weekdays span {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--dash-muted);
+  padding: 0.2rem 0;
+}
+
+.vku-app .calendar-month-cell {
+  min-height: 72px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.vku-app .calendar-month-cell--outside {
+  opacity: 0.45;
+}
+
+.vku-app .calendar-month-cell--today {
+  border-color: rgba(139, 92, 246, 0.55);
+}
+
+.vku-app .calendar-month-cell--selected {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.vku-app .calendar-month-day {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--dash-text);
+}
+
+.vku-app .calendar-month-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.vku-app .calendar-month-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.vku-app .calendar-month-dot--purple {
+  background: #8b5cf6;
+}
+
+.vku-app .calendar-month-dot--blue {
+  background: #6366f1;
+}
+
+.vku-app .calendar-month-more {
+  font-size: 0.62rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .calendar-event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.vku-app .calendar-event-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.8rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--dash-border);
+}
+
+.vku-app .calendar-event-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+}
+
+.vku-app .calendar-event-dot--purple {
+  background: #8b5cf6;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.45);
+}
+
+.vku-app .calendar-event-dot--blue {
+  background: #6366f1;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+}
+
+.vku-app .calendar-event-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.vku-app .calendar-event-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--dash-text);
+}
+
+.vku-app .calendar-event-detail,
+.vku-app .calendar-event-sender {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--dash-muted);
+  line-height: 1.45;
+}
+
+.vku-app--day .calendar-event-item {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.vku-app--day .calendar-stat-pill--soft {
+  background: #fff7ed;
+}
+
+@media (max-width: 1000px) {
+  .vku-app .calendar-page-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vku-app .calendar-page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vku-app .calendar-page-head-side {
+    align-items: stretch;
+  }
+
+  .vku-app .calendar-view-tabs {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .vku-app .calendar-view-tab {
+    flex: 1;
+  }
+
+  .vku-app .calendar-week-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .vku-app .calendar-week-grid,
+  .vku-app .calendar-month-weekdays,
+  .vku-app .calendar-month-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vku-app .dash-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--dash-muted);
+  font-size: 0.84rem;
+}
+
+.vku-app .dash-empty button {
+  margin-top: 0.75rem;
+  border: none;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vku-app .dash-page-head {
+  margin-bottom: 1.25rem;
+}
+
+.vku-app .dash-page-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+  color: var(--dash-text);
+}
+
+.vku-app .dash-page-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.88rem;
+  color: var(--dash-muted);
+}
+
+@media (max-width: 1100px) {
+  .vku-app .dash-card--span-4,
+  .vku-app .dash-card--span-5,
+  .vku-app .dash-card--span-3,
+  .vku-app .dash-card--span-7,
+  .vku-app .dash-card--span-5b {
+    grid-column: span 12;
+  }
+}
+
+@media (max-width: 720px) {
+  .vku-app {
+    grid-template-columns: 1fr;
+  }
+
+  .vku-app .dash-sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    justify-content: center;
+    padding: 0.75rem;
+    border-right: none;
+    border-bottom: 1px solid var(--dash-border);
+  }
+
+  .vku-app .dash-nav {
+    flex-direction: row;
+  }
+
+  .vku-app .dash-sidebar-foot {
+    flex-direction: row;
+  }
+
+  .vku-app .dash-brand {
+    margin-bottom: 0;
+    margin-right: 0.5rem;
+  }
+
+  .vku-app .dash-hero {
+    flex-direction: column;
+  }
+}
+
+/* Day mode */
+.vku-app--day {
+  --dash-bg: #fff8f0;
+  --dash-surface: rgba(255, 255, 255, 0.9);
+  --dash-surface-2: #ffffff;
+  --dash-border: rgba(234, 136, 60, 0.14);
+  --dash-text: #2c2418;
+  --dash-muted: #6b5f52;
+  --dash-purple: #ea580c;
+  --dash-purple-soft: rgba(234, 88, 12, 0.12);
+  --dash-blue: #0ea5e9;
+  --dash-green: #059669;
+  background: var(--dash-bg) url('/images/dashboard-bg-day.png') center / cover no-repeat fixed;
+}
+
+.vku-app--day::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 252, 248, 0.12) 50%,
+    rgba(255, 237, 213, 0.22) 100%
+  );
+}
+
+.vku-app--day .dash-sidebar {
+  background: rgba(255, 255, 255, 0.72);
+  border-right-color: rgba(234, 136, 60, 0.12);
+  box-shadow: 4px 0 24px rgba(234, 88, 12, 0.04);
+}
+
+.vku-app--day .dash-brand-logo {
+  filter: drop-shadow(0 4px 10px rgba(120, 53, 15, 0.18));
+}
+
+
+.vku-app--day .dash-nav-btn {
+  color: #8b7d6f;
+}
+
+.vku-app--day .dash-nav-btn:hover {
+  background: rgba(234, 88, 12, 0.08);
+  color: #c2410c;
+}
+
+.vku-app--day .dash-nav-btn.active {
+  background: rgba(234, 88, 12, 0.14);
+  border-color: rgba(234, 88, 12, 0.22);
+  color: #c2410c;
+  box-shadow: 0 0 14px rgba(234, 88, 12, 0.1);
+}
+
+.vku-app--day .dash-nav-badge {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}
+
+.vku-app--day .dash-card {
+  background: var(--dash-surface);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 36px rgba(234, 88, 12, 0.08),
+    0 2px 8px rgba(44, 36, 24, 0.04);
+}
+
+.vku-app--day .dash-avatar {
+  background: linear-gradient(135deg, #fb923c, #fbbf24);
+  opacity: 1;
+}
+
+.vku-app--day .dash-ai-banner {
+  color: #9a3412;
+  background: linear-gradient(90deg, rgba(254, 215, 170, 0.75), rgba(253, 230, 138, 0.55));
+  border-color: rgba(234, 88, 12, 0.18);
+}
+
+.vku-app--day .dash-cal-track,
+.vku-app--day .dash-bar-track {
+  background: rgba(234, 136, 60, 0.08);
+  border: 1px solid rgba(234, 136, 60, 0.06);
+}
+
+.vku-app--day .dash-cal-block--purple {
+  background: linear-gradient(90deg, #fb923c, #fdba74);
+  box-shadow: 0 4px 12px rgba(251, 146, 60, 0.28);
+}
+
+.vku-app--day .dash-cal-block--blue {
+  background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+}
+
+.vku-app--day .dash-line {
+  background: rgba(234, 136, 60, 0.12);
+}
+
+.vku-app--day .dash-brief-visual {
+  background:
+    linear-gradient(180deg, rgba(254, 215, 170, 0.45), transparent),
+    linear-gradient(135deg, #fff7ed, #ffedd5);
+  color: #c2410c;
+  border: 1px solid rgba(234, 136, 60, 0.12);
+}
+
+.vku-app--day .dash-brief-email {
+  color: #9a3412;
+}
+
+.vku-app--day .dash-brief-list li::before {
+  background: #ea580c;
+}
+
+.vku-app--day .dash-link-btn {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(234, 136, 60, 0.2);
+  color: #9a3412;
+}
+
+.vku-app--day .dash-link-btn:hover {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.35);
+}
+
+.vku-app--day .dash-auto-item {
+  background: rgba(255, 255, 255, 0.75);
+  border-color: rgba(234, 136, 60, 0.1);
+}
+
+.vku-app--day .dash-auto-icon {
+  background: rgba(254, 215, 170, 0.65);
+  color: #c2410c;
+}
+
+.vku-app--day .dash-pill {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.22);
+}
+
+.vku-app--day .dash-donut {
+  box-shadow: 0 0 24px rgba(234, 88, 12, 0.15);
+}
+
+.vku-app--day .dash-donut-hole {
+  background: #ffffff;
+  border-color: rgba(234, 136, 60, 0.12);
+}
+
+.vku-app--day .dash-donut-value {
+  color: #c2410c;
+}
+
+.vku-app--day .dash-empty button {
+  background: linear-gradient(90deg, #f59e0b, #ea580c);
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.25);
+}

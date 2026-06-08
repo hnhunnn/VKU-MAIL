@@ -1,30 +1,37 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useCalendar } from './useCalendar';
+import { useI18n } from './useI18n';
+import { setSessionExpiredHandler } from '../services/apiClient';
 import {
   fetchEmailsRequest,
   fetchTemplatesRequest,
   loginRequest,
   logoutRequest,
   previewComposeRequest,
-  registerRequest,
   sendComposeRequest,
+  validateSessionRequest,
 } from '../services/assistantService';
 
+const SESSION_KEY = 'vku_session_token';
+
 export function useAssistant() {
-  const activeTab = ref('inbox');
+  const { t } = useI18n();
+  const activeTab = ref('dashboard');
   const loading = ref(false);
   const message = reactive({ type: '', text: '' });
 
   const auth = reactive({
     email: '',
-    password: '',
+    app_password: '',
     session_token: '',
     loggedIn: false,
   });
 
   const inbox = reactive({
     emails: [],
-    limit: 5,
+    days: 7,
+    limit: 50,
   });
 
   const templates = ref({});
@@ -57,46 +64,69 @@ export function useAssistant() {
     return error?.response?.data?.detail || fallback;
   }
 
+  function clearAuthState() {
+    auth.loggedIn = false;
+    auth.session_token = '';
+    auth.app_password = '';
+    sessionStorage.removeItem(SESSION_KEY);
+    inbox.emails = [];
+    draft.value = null;
+    calendarApi.calendar.connected = false;
+    calendarApi.calendar.events = [];
+    calendarApi.calendar.lastSyncedAt = null;
+  }
+
+  function handleSessionExpired() {
+    clearAuthState();
+    setMessage('danger', t('auth.sessionExpired'));
+  }
+
+  async function validateSession() {
+    if (!auth.session_token) {
+      clearAuthState();
+      return false;
+    }
+
+    try {
+      const { data } = await validateSessionRequest({ session_token: auth.session_token });
+      auth.email = data.email || auth.email;
+      auth.loggedIn = true;
+      return true;
+    } catch {
+      clearAuthState();
+      return false;
+    }
+  }
+
+  setSessionExpiredHandler(handleSessionExpired);
+
+  const calendarApi = useCalendar(
+    () => auth,
+    () => inbox,
+    setMessage,
+    getApiError,
+    () => loading,
+  );
+
   async function login() {
     clearMessage();
     loading.value = true;
     try {
       const { data } = await loginRequest({
         email: auth.email,
-        account_password: auth.password,
+        app_password: auth.app_password,
       });
       auth.loggedIn = true;
       auth.session_token = data.session_token;
-      setMessage('success', 'Dang nhap thanh cong.');
+      sessionStorage.setItem(SESSION_KEY, data.session_token);
+      activeTab.value = 'dashboard';
+      await calendarApi.refreshStatus();
+      if (calendarApi.calendar.connected) {
+        await calendarApi.loadCalendarEvents();
+      }
+      setMessage('success', t('auth.loginSuccess'));
     } catch (error) {
-      setMessage('danger', getApiError(error, 'Dang nhap that bai.'));
-    } finally {
-      loading.value = false;
-    }
-  }
-
-  async function register(payload) {
-    clearMessage();
-    loading.value = true;
-    try {
-      await registerRequest({
-        email: payload.email,
-        account_password: payload.accountPassword,
-        gmail_app_password: payload.appPassword,
-        full_name: payload.fullName || '',
-        student_id: payload.studentId || '',
-      });
-      auth.email = payload.email;
-      auth.password = payload.accountPassword;
-      const { data } = await loginRequest({
-        email: auth.email,
-        account_password: auth.password,
-      });
-      auth.loggedIn = true;
-      auth.session_token = data.session_token;
-      setMessage('success', 'Dang ky va dang nhap thanh cong.');
-    } catch (error) {
-      setMessage('danger', getApiError(error, 'Dang ky that bai.'));
+      setMessage('danger', getApiError(error, t('auth.loginFailed')));
     } finally {
       loading.value = false;
     }
@@ -106,19 +136,15 @@ export function useAssistant() {
     if (auth.session_token) {
       logoutRequest({ session_token: auth.session_token }).catch(() => {});
     }
-    auth.loggedIn = false;
+    clearAuthState();
     auth.email = '';
-    auth.password = '';
-    auth.session_token = '';
-    inbox.emails = [];
-    draft.value = null;
-    setMessage('success', 'Da dang xuat.');
+    setMessage('success', t('auth.loggedOut'));
   }
 
   async function fetchInbox() {
     clearMessage();
     if (!auth.loggedIn) {
-      setMessage('danger', 'Ban can dang nhap truoc.');
+      setMessage('danger', t('auth.needLogin'));
       return;
     }
 
@@ -126,12 +152,13 @@ export function useAssistant() {
     try {
       const { data } = await fetchEmailsRequest({
         session_token: auth.session_token,
+        days: inbox.days,
         limit: inbox.limit,
       });
       inbox.emails = data.emails || [];
-      setMessage('success', 'Da cap nhat hop thu.');
+      setMessage('success', t('auth.loadInboxOk', { count: inbox.emails.length, days: inbox.days }));
     } catch (error) {
-      setMessage('danger', getApiError(error, 'Khong the tai hop thu.'));
+      setMessage('danger', getApiError(error, t('auth.loadInboxFail')));
     } finally {
       loading.value = false;
     }
@@ -148,7 +175,7 @@ export function useAssistant() {
         composeForm.template_key = keys[0];
       }
     } catch (error) {
-      setMessage('danger', getApiError(error, 'Khong the tai danh sach mau email.'));
+      setMessage('danger', getApiError(error, t('auth.loadTemplatesFail')));
     } finally {
       loading.value = false;
     }
@@ -157,7 +184,7 @@ export function useAssistant() {
   async function previewCompose() {
     clearMessage();
     if (!auth.loggedIn) {
-      setMessage('danger', 'Ban can dang nhap truoc.');
+      setMessage('danger', t('auth.needLogin'));
       return;
     }
 
@@ -165,9 +192,9 @@ export function useAssistant() {
     try {
       const { data } = await previewComposeRequest(composeForm);
       draft.value = data;
-      setMessage('success', 'Da tao ban nhap email.');
+      setMessage('success', t('auth.draftCreated'));
     } catch (error) {
-      setMessage('danger', getApiError(error, 'Khong tao duoc ban nhap.'));
+      setMessage('danger', getApiError(error, t('auth.draftCreateFail')));
     } finally {
       loading.value = false;
     }
@@ -176,7 +203,7 @@ export function useAssistant() {
   async function sendDraft() {
     clearMessage();
     if (!draft.value) {
-      setMessage('danger', 'Chua co ban nhap de gui.');
+      setMessage('danger', t('auth.noDraft'));
       return;
     }
 
@@ -189,9 +216,9 @@ export function useAssistant() {
         body: draft.value.body,
       });
       draft.value = null;
-      setMessage('success', 'Gui email thanh cong.');
+      setMessage('success', t('auth.sendOk'));
     } catch (error) {
-      setMessage('danger', getApiError(error, 'Gui email that bai.'));
+      setMessage('danger', getApiError(error, t('auth.sendFail')));
     } finally {
       loading.value = false;
     }
@@ -202,7 +229,47 @@ export function useAssistant() {
     if (tab === 'compose' && Object.keys(templates.value).length === 0) {
       await loadTemplates();
     }
+    if (tab === 'dashboard' && auth.loggedIn) {
+      if (inbox.emails.length === 0) {
+        await fetchInbox();
+      }
+      await calendarApi.refreshStatus();
+      if (calendarApi.calendar.connected) {
+        await calendarApi.loadCalendarEvents();
+      }
+    }
+    if (tab === 'calendar' && auth.loggedIn) {
+      await calendarApi.refreshStatus();
+      if (calendarApi.calendar.connected) {
+        await calendarApi.loadCalendarEvents();
+      }
+    }
   }
+
+  onMounted(async () => {
+    await calendarApi.fetchConfig();
+
+    const savedToken = sessionStorage.getItem(SESSION_KEY);
+    if (savedToken) {
+      auth.session_token = savedToken;
+      const valid = await validateSession();
+      if (!valid) {
+        setMessage('danger', t('auth.sessionExpired'));
+        return;
+      }
+    }
+
+    const oauthHandled = await calendarApi.handleOAuthReturn();
+    if (oauthHandled) {
+      activeTab.value = 'calendar';
+    }
+    if (auth.loggedIn && auth.session_token) {
+      await calendarApi.refreshStatus();
+      if (calendarApi.calendar.connected) {
+        await calendarApi.loadCalendarEvents();
+      }
+    }
+  });
 
   return {
     activeTab,
@@ -214,11 +281,16 @@ export function useAssistant() {
     draft,
     templateEntries,
     login,
-    register,
     logout,
     fetchInbox,
     previewCompose,
     sendDraft,
     switchTab,
+    clearMessage,
+    calendar: calendarApi.calendar,
+    connectGoogleCalendar: calendarApi.connectGoogleCalendar,
+    disconnectGoogleCalendar: calendarApi.disconnectGoogleCalendar,
+    syncCalendar: calendarApi.syncCalendar,
+    deleteCalendarEvent: calendarApi.deleteCalendarEvent,
   };
 }

@@ -1,0 +1,456 @@
+.vku-login {
+  --cream: #f7f5f1;
+  --warm: #fdfcf9;
+  --sage: #7a9e7e;
+  --sage-l: #a8c5a0;
+  --sage-d: #2d6a4f;
+  --stone: #c5bdb0;
+  --char: #1e2420;
+  --muted: #5a5e58;
+  --input-bg: #f3f5f4;
+  min-height: 100vh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  color: var(--char);
+  overflow: hidden;
+}
+
+.vku-login *,
+.vku-login *::before,
+.vku-login *::after {
+  box-sizing: border-box;
+}
+
+.vku-login .login-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url('/images/login-bg.png') center / cover no-repeat;
+}
+
+.vku-login .login-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    rgba(253, 252, 249, 0.22) 0%,
+    rgba(253, 252, 249, 0.08) 38%,
+    transparent 62%,
+    transparent 100%
+  );
+}
+
+.vku-login .login-back {
+  position: fixed;
+  top: clamp(1rem, 3vw, 1.75rem);
+  left: clamp(1rem, 3vw, 2rem);
+  z-index: 3;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.vku-login .login-back:hover {
+  color: var(--sage-d);
+  border-color: rgba(45, 106, 79, 0.35);
+  transform: translateX(-2px);
+}
+
+.vku-login .login-lang-btn {
+  position: fixed;
+  top: clamp(1rem, 3vw, 1.75rem);
+  right: clamp(1rem, 3vw, 2rem);
+  z-index: 3;
+  min-width: 2.75rem;
+  height: 2.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  color: var(--sage-d);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.vku-login .login-lang-btn:hover {
+  color: var(--sage-d);
+  border-color: rgba(45, 106, 79, 0.35);
+  transform: scale(1.03);
+}
+
+.vku-login .login-center {
+  position: relative;
+  z-index: 2;
+  width: min(460px, 100%);
+  animation: loginFadeUp 0.7s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.vku-login .login-alert {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.vku-login .login-alert--success {
+  background: rgba(45, 106, 79, 0.1);
+  color: var(--sage-d);
+  border: 1px solid rgba(45, 106, 79, 0.2);
+}
+
+.vku-login .login-alert--danger {
+  background: rgba(192, 57, 43, 0.08);
+  color: #a93226;
+  border: 1px solid rgba(192, 57, 43, 0.18);
+}
+
+.vku-login .login-card {
+  background: rgba(255, 255, 255, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  border-radius: 40px;
+  padding: clamp(2.5rem, 5vw, 3.125rem) clamp(2rem, 4.5vw, 2.5rem);
+  box-shadow:
+    0 28px 64px rgba(30, 36, 32, 0.08),
+    0 8px 24px rgba(30, 36, 32, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(32px) saturate(1.2);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+}
+
+.vku-login .login-brand {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.vku-login .vku-logo {
+  display: block;
+  width: auto;
+  height: clamp(100px, 18vw, 128px);
+  margin: 0 auto 1.25rem;
+  object-fit: contain;
+}
+
+.vku-login .login-title {
+  margin: 0 0 0.65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: clamp(1.45rem, 3.4vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #1b4332;
+  line-height: 1.12;
+}
+
+.vku-login .login-title-line {
+  display: block;
+}
+
+.vku-login .login-title-line--accent {
+  color: #4a8f6a;
+}
+
+.vku-login .login-subtitle {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: #40916c;
+  font-weight: 500;
+}
+
+.vku-login .login-subtitle svg {
+  flex-shrink: 0;
+  color: #40916c;
+}
+
+.vku-login .login-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.vku-login .field-wrap {
+  position: relative;
+}
+
+.vku-login .field-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9ca3af;
+  pointer-events: none;
+  display: flex;
+}
+
+.vku-login .field-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  transition: color 0.2s;
+}
+
+.vku-login .field-toggle:hover {
+  color: var(--sage-d);
+}
+
+.vku-login .field-input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0.75rem 2.75rem 0.75rem 2.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 0.92rem;
+  color: var(--char);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.vku-login .field-input::placeholder {
+  color: #9ca3af;
+}
+
+.vku-login .field-input:focus {
+  outline: none;
+  border-color: rgba(45, 106, 79, 0.45);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.1);
+}
+
+.vku-login .login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+}
+
+.vku-login .remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.vku-login .remember-label input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--sage-d);
+  cursor: pointer;
+}
+
+.vku-login .forgot-link {
+  font-size: 0.82rem;
+  color: #40916c;
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.vku-login .forgot-link:hover {
+  text-decoration: underline;
+}
+
+.vku-login .btn-signin {
+  margin-top: 0.5rem;
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 12px;
+  background: #1b4332;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.25s, transform 0.2s, box-shadow 0.25s;
+  box-shadow: 0 10px 24px rgba(27, 67, 50, 0.28);
+}
+
+.vku-login .btn-signin-text {
+  letter-spacing: 0.02em;
+}
+
+.vku-login .btn-signin-arrow {
+  position: absolute;
+  right: 18px;
+}
+
+.vku-login .btn-signin:hover:not(:disabled) {
+  background: #2d6a4f;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(27, 67, 50, 0.32);
+}
+
+.vku-login .btn-signin:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.vku-login .login-divider {
+  margin: 1.5rem 0 1.15rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.85rem;
+  color: #9ca3af;
+  font-size: 0.78rem;
+}
+
+.vku-login .login-divider span:first-child,
+.vku-login .login-divider span:last-child {
+  height: 1px;
+  background: #e5e7eb;
+}
+
+.vku-login .btn-google {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  color: #374151;
+  font-size: 0.9rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.vku-login .btn-google:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.vku-login .login-stats {
+  margin-top: 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+}
+
+.vku-login .stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  padding: 0.85rem 0.45rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.vku-login .stat-icon {
+  color: #1b4332;
+  display: flex;
+}
+
+.vku-login .stat-value {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1b4332;
+  line-height: 1.2;
+}
+
+.vku-login .stat-label {
+  font-size: 0.62rem;
+  color: #6b7280;
+  line-height: 1.35;
+}
+
+.vku-login .login-page-footer {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.5rem;
+  text-align: center;
+  font-size: 0.74rem;
+  color: rgba(90, 94, 88, 0.85);
+  line-height: 1.6;
+}
+
+.vku-login .login-page-footer a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.vku-login .login-page-footer a:hover {
+  color: var(--sage-d);
+  text-decoration: underline;
+}
+
+.vku-login .footer-links {
+  margin-top: 0.2rem;
+}
+
+.vku-login .footer-links span {
+  margin: 0 0.45rem;
+  color: #d1d5db;
+}
+
+@keyframes loginFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .vku-login .login-card {
+    border-radius: 28px;
+    padding: 2rem 1.5rem;
+  }
+
+  .vku-login .login-stats {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .vku-login .login-options {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

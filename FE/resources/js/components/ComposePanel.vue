@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from '../composables/useI18n';
+
 defineProps({
   templateEntries: {
     type: Array,
@@ -23,20 +25,31 @@ defineProps({
 });
 
 defineEmits(['preview-compose', 'send-draft']);
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <div class="card compose-card border-0">
-    <div class="card-body p-4">
-      <h5 class="card-title">Compose By Template</h5>
+  <section class="compose-shell">
+    <header class="compose-toolbar">
+      <span class="range-chip">Template-based draft</span>
+      <button
+        type="button"
+        class="preview-btn"
+        :disabled="loading || !auth.loggedIn"
+        @click="$emit('preview-compose')"
+      >
+        {{ loading ? 'Working…' : 'Preview email' }}
+      </button>
+    </header>
 
-      <div v-if="templateEntries.length === 0" class="text-muted mb-3">
-        Chua tai duoc templates. Chuyen qua tab nay de thu tai lai.
-      </div>
+    <div v-if="templateEntries.length === 0" class="empty-compose">
+      Templates are not loaded yet. Switch to this tab again to retry.
+    </div>
 
       <div class="row g-3">
         <div class="col-md-6">
-          <label class="form-label">Template</label>
+          <label class="form-label">{{ t('compose.template') }}</label>
           <select v-model="composeForm.template_key" class="form-select">
             <option v-for="[key, item] in templateEntries" :key="key" :value="key">{{ item.name }}</option>
           </select>
@@ -73,34 +86,65 @@ defineEmits(['preview-compose', 'send-draft']);
           <label class="form-label">Reason</label>
           <textarea v-model="composeForm.reason" rows="3" class="form-control"></textarea>
         </div>
-        <div class="col-12">
-          <button class="btn preview-btn" :disabled="loading || !auth.loggedIn" @click="$emit('preview-compose')">Preview</button>
-        </div>
       </div>
 
-      <div v-if="draft" class="mt-4 draft-box">
-        <p><strong>To:</strong> {{ draft.to }}</p>
-        <p><strong>Subject:</strong> {{ draft.subject }}</p>
-        <label class="form-label"><strong>Body:</strong></label>
+      <div v-if="draft" class="draft-box">
+        <p><strong>{{ t('compose.to') }}</strong> {{ draft.to }}</p>
+        <p><strong>{{ t('compose.subject') }}</strong> {{ draft.subject }}</p>
+        <label class="form-label"><strong>{{ t('compose.body') }}</strong></label>
         <textarea class="form-control mb-3" rows="10" :value="draft.body" readonly></textarea>
-        <button class="btn send-btn" :disabled="loading || !auth.loggedIn" @click="$emit('send-draft')">Send</button>
+        <button class="btn send-btn" :disabled="loading || !auth.loggedIn" @click="$emit('send-draft')">{{ t('compose.send') }}</button>
       </div>
-    </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.compose-card {
-  border-radius: 18px;
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+.compose-shell {
+  border-radius: 22px;
+  border: 1px solid #e8ecf1;
+  background: #ffffff;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
+}
+
+.compose-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.range-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  color: #4b5563;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.empty-compose {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed #d1d5db;
+  color: #6b7280;
+  font-size: 0.88rem;
 }
 
 .preview-btn {
   background: linear-gradient(90deg, #b9814e, #9a6d3f);
   color: #fff;
   border: none;
-  border-radius: 8px;
-  padding-inline: 1rem;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
 .preview-btn:disabled {

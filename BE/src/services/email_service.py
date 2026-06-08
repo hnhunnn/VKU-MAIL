@@ -2,6 +2,7 @@ import base64
 import email
 import imaplib
 import smtplib
+from datetime import datetime, timedelta
 from email.header import decode_header
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
@@ -11,7 +12,7 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from src.services.classification_service import predict_label
-from src.utils.text_utils import clean_html, extract_info
+from src.utils.text_utils import clean_html, extract_info, gravatar_url, parse_sender
 
 
 def verify_login(username: str, password: str) -> Tuple[bool, str]:
@@ -24,11 +25,12 @@ def verify_login(username: str, password: str) -> Tuple[bool, str]:
         return False, "Invalid email or app password."
 
 
-def fetch_emails(username: str, password: str, limit: int = 5) -> List[Dict]:
+def fetch_emails(username: str, password: str, limit: int = 50, days: int = 7) -> List[Dict]:
     mail = imaplib.IMAP4_SSL("imap.gmail.com")
     mail.login(username, password)
     mail.select("inbox")
-    status, messages = mail.search(None, "ALL")
+    since_date = (datetime.now() - timedelta(days=days)).strftime("%d-%b-%Y")
+    status, messages = mail.search(None, f'(SINCE "{since_date}")')
     if status != "OK":
         mail.close()
         mail.logout()
@@ -85,6 +87,7 @@ def fetch_emails(username: str, password: str, limit: int = 5) -> List[Dict]:
             extracted = extract_info(full_text) if label == "Urgent" else {"deadline": [], "money": []}
             search_query = f'subject:"{subject}"'
             gmail_link = f"https://mail.google.com/mail/u/0/#search/{quote(search_query)}"
+            sender_name, sender_email = parse_sender(msg.get("From", ""))
 
             email_list.append(
                 {
@@ -96,6 +99,9 @@ def fetch_emails(username: str, password: str, limit: int = 5) -> List[Dict]:
                     "deadline": extracted["deadline"],
                     "money": extracted["money"],
                     "gmail_link": gmail_link,
+                    "sender_name": sender_name,
+                    "sender_email": sender_email,
+                    "avatar_url": gravatar_url(sender_email),
                 }
             )
 

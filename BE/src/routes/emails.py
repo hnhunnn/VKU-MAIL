@@ -13,7 +13,12 @@ def fetch_user_emails(payload: FetchEmailsRequest) -> FetchEmailsResponse:
         creds = get_session_credentials(payload.session_token)
         if creds is None:
             raise HTTPException(status_code=401, detail="Session expired. Please login again.")
-        emails = fetch_emails(creds["email"], creds["gmail_app_password"], payload.limit)
+        emails = fetch_emails(
+            creds["email"],
+            creds["gmail_app_password"],
+            limit=payload.limit,
+            days=payload.days,
+        )
         return FetchEmailsResponse(emails=emails)
     except HTTPException:
         raise

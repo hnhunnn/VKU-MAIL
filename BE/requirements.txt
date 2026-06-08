@@ -1,6 +1,11 @@
 fastapi
 uvicorn[standard]
 pydantic-settings
+email-validator
 torch
 transformers
 beautifulsoup4
+google-api-python-client
+google-auth
+google-auth-oauthlib
+tzdata

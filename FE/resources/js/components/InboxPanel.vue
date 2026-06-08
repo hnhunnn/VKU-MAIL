@@ -1,5 +1,9 @@
 <script setup>
-defineProps({
+import { computed, ref } from 'vue';
+import { useI18n } from '../composables/useI18n';
+import SenderAvatar from './SenderAvatar.vue';
+
+const props = defineProps({
   inbox: {
     type: Object,
     required: true,
@@ -15,89 +19,609 @@ defineProps({
 });
 
 defineEmits(['fetch-inbox']);
+
+const { t } = useI18n();
+const activeFilter = ref('all');
+const expandedIndex = ref(null);
+
+const labelMeta = {
+  Urgent: { tone: 'urgent', icon: '!' },
+  Info: { tone: 'info', icon: 'i' },
+  Spam: { tone: 'spam', icon: '×' },
+};
+
+const stats = computed(() => {
+  const counts = { Urgent: 0, Info: 0, Spam: 0 };
+  for (const email of props.inbox.emails) {
+    if (counts[email.label] !== undefined) {
+      counts[email.label] += 1;
+    }
+  }
+  return counts;
+});
+
+const filters = computed(() => [
+  { key: 'all', label: t('inbox.all'), count: props.inbox.emails.length },
+  { key: 'Urgent', label: t('inbox.urgent'), count: stats.value.Urgent },
+  { key: 'Info', label: t('inbox.info'), count: stats.value.Info },
+  { key: 'Spam', label: t('inbox.spam'), count: stats.value.Spam },
+]);
+
+const activeFilterLabel = computed(() => {
+  const match = filters.value.find((f) => f.key === activeFilter.value);
+  return match?.label || activeFilter.value;
+});
+
+const filteredEmails = computed(() => {
+  if (activeFilter.value === 'all') {
+    return props.inbox.emails;
+  }
+  return props.inbox.emails.filter((email) => email.label === activeFilter.value);
+});
+
+function toggleExpand(idx) {
+  expandedIndex.value = expandedIndex.value === idx ? null : idx;
+}
+
+function labelTone(label) {
+  return labelMeta[label]?.tone || 'info';
+}
+
+function formatConfidence(value) {
+  return `${Number(value).toFixed(1)}%`;
+}
+
+function previewBody(body) {
+  const text = String(body || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= 140) {
+    return text;
+  }
+  return `${text.slice(0, 140)}…`;
+}
 </script>
 
 <template>
-  <div class="card inbox-card border-0">
-    <div class="card-body p-4">
-      <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
-        <h5 class="card-title mb-0">Inbox</h5>
-        <div class="d-flex gap-2">
-          <input v-model.number="inbox.limit" type="number" class="form-control form-control-sm limit-input" min="1" max="20" />
-          <button class="btn btn-sm fetch-btn" :disabled="loading || !auth.loggedIn" @click="$emit('fetch-inbox')">Fetch</button>
-        </div>
+  <section class="inbox-shell">
+    <header class="inbox-header">
+      <div class="inbox-actions">
+        <span class="range-chip">{{ t('inbox.lastDays', { days: inbox.days }) }}</span>
+        <button
+          type="button"
+          class="fetch-btn"
+          :disabled="loading || !auth.loggedIn"
+          @click="$emit('fetch-inbox')"
+        >
+          {{ loading ? t('inbox.fetching') : t('inbox.refresh') }}
+        </button>
       </div>
+    </header>
 
-      <div v-if="inbox.emails.length === 0" class="empty-inbox">
-        <p class="mb-1">No emails loaded yet.</p>
-        <small>Click Fetch to get the latest inbox updates.</small>
-      </div>
+    <div v-if="inbox.emails.length > 0" class="stats-row">
+      <article class="stat-card stat-card--urgent">
+        <span class="stat-value">{{ stats.Urgent }}</span>
+        <span class="stat-label">{{ t('inbox.urgent') }}</span>
+      </article>
+      <article class="stat-card stat-card--info">
+        <span class="stat-value">{{ stats.Info }}</span>
+        <span class="stat-label">{{ t('inbox.info') }}</span>
+      </article>
+      <article class="stat-card stat-card--spam">
+        <span class="stat-value">{{ stats.Spam }}</span>
+        <span class="stat-label">{{ t('inbox.spam') }}</span>
+      </article>
+    </div>
 
-      <div v-else class="accordion" id="inbox-accordion">
-        <div v-for="(email, idx) in inbox.emails" :key="idx" class="accordion-item">
-          <h2 class="accordion-header">
-            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" :data-bs-target="`#email-${idx}`">
-              [{{ email.label }} {{ Number(email.confidence).toFixed(1) }}%] {{ email.subject }}
-            </button>
-          </h2>
-          <div :id="`email-${idx}`" class="accordion-collapse collapse" data-bs-parent="#inbox-accordion">
-            <div class="accordion-body">
-              <p><strong>Time:</strong> {{ email.time }}</p>
-              <p><strong>Body:</strong></p>
-              <pre class="bg-light p-2 rounded pre-wrap">{{ email.body }}</pre>
-              <p><a :href="email.gmail_link" target="_blank">Open in Gmail</a></p>
+    <div v-if="inbox.emails.length > 0" class="filter-row">
+      <button
+        v-for="filter in filters"
+        :key="filter.key"
+        type="button"
+        class="filter-chip"
+        :class="{ active: activeFilter === filter.key }"
+        @click="activeFilter = filter.key"
+      >
+        {{ filter.label }}
+        <span class="filter-count">{{ filter.count }}</span>
+      </button>
+    </div>
 
-              <div class="row">
-                <div class="col-md-6">
-                  <p class="mb-1"><strong>Deadline</strong></p>
-                  <ul>
-                    <li v-for="(item, i) in email.deadline" :key="`d-${i}`">{{ item }}</li>
-                    <li v-if="!email.deadline || email.deadline.length === 0">None</li>
-                  </ul>
-                </div>
-                <div class="col-md-6">
-                  <p class="mb-1"><strong>Money</strong></p>
-                  <ul>
-                    <li v-for="(item, i) in email.money" :key="`m-${i}`">{{ item }}</li>
-                    <li v-if="!email.money || email.money.length === 0">None</li>
-                  </ul>
-                </div>
-              </div>
+    <div v-if="inbox.emails.length === 0" class="empty-inbox">
+      <p class="empty-title">{{ t('inbox.emptyTitle') }}</p>
+      <p class="empty-desc">{{ t('inbox.emptyDesc') }}</p>
+      <button
+        type="button"
+        class="fetch-btn fetch-btn--inline"
+        :disabled="loading || !auth.loggedIn"
+        @click="$emit('fetch-inbox')"
+      >
+        {{ loading ? t('inbox.fetching') : t('inbox.load') }}
+      </button>
+    </div>
+
+    <div v-else-if="filteredEmails.length === 0" class="empty-inbox empty-inbox--compact">
+      <p class="empty-title">{{ t('inbox.emptyFilter', { filter: activeFilterLabel }) }}</p>
+      <p class="empty-desc">{{ t('inbox.emptyFilterDesc') }}</p>
+    </div>
+
+    <ul v-else class="email-list">
+      <li
+        v-for="(email, idx) in filteredEmails"
+        :key="`${email.subject}-${idx}`"
+        class="email-item"
+        :class="{ expanded: expandedIndex === idx }"
+      >
+        <button type="button" class="email-summary" @click="toggleExpand(idx)">
+          <div class="email-summary-main">
+            <SenderAvatar
+              :name="email.sender_name"
+              :email="email.sender_email"
+              :avatar-url="email.avatar_url"
+              :size="40"
+            />
+            <span class="label-badge" :class="`label-badge--${labelTone(email.label)}`">
+              {{ email.label }}
+            </span>
+            <div class="email-text">
+              <h3 class="email-subject">{{ email.subject }}</h3>
+              <p class="email-preview">{{ previewBody(email.body) }}</p>
             </div>
           </div>
+          <div class="email-summary-meta">
+            <span class="confidence-pill">{{ formatConfidence(email.confidence) }}</span>
+            <span class="expand-icon">{{ expandedIndex === idx ? '−' : '+' }}</span>
+          </div>
+        </button>
+
+        <div v-if="expandedIndex === idx" class="email-detail">
+          <div class="detail-grid">
+            <div class="detail-block">
+              <p class="detail-label">{{ t('inbox.received') }}</p>
+              <p class="detail-value">{{ email.time || t('inbox.unknown') }}</p>
+            </div>
+            <div class="detail-block">
+              <p class="detail-label">{{ t('inbox.classification') }}</p>
+              <p class="detail-value">{{ email.label }} · {{ formatConfidence(email.confidence) }} {{ t('inbox.confidence') }}</p>
+            </div>
+          </div>
+
+          <div class="detail-body">
+            <p class="detail-label">{{ t('inbox.message') }}</p>
+            <pre class="body-content">{{ email.body }}</pre>
+          </div>
+
+          <div v-if="email.label === 'Urgent'" class="insight-grid">
+            <div class="insight-card">
+              <p class="detail-label">{{ t('inbox.deadlines') }}</p>
+              <ul v-if="email.deadline?.length" class="insight-list">
+                <li v-for="(item, i) in email.deadline" :key="`d-${i}`">{{ item }}</li>
+              </ul>
+              <p v-else class="insight-empty">{{ t('inbox.none') }}</p>
+            </div>
+            <div class="insight-card">
+              <p class="detail-label">{{ t('inbox.money') }}</p>
+              <ul v-if="email.money?.length" class="insight-list">
+                <li v-for="(item, i) in email.money" :key="`m-${i}`">{{ item }}</li>
+              </ul>
+              <p v-else class="insight-empty">{{ t('inbox.none') }}</p>
+            </div>
+          </div>
+
+          <a :href="email.gmail_link" target="_blank" rel="noopener noreferrer" class="gmail-link">
+            {{ t('inbox.openGmail') }}
+          </a>
         </div>
-      </div>
-    </div>
-  </div>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <style scoped>
-.inbox-card {
-  border-radius: 18px;
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+.inbox-shell {
+  border-radius: 22px;
+  border: 1px solid #e8ecf1;
+  background: #ffffff;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
 }
 
-.limit-input {
-  width: 84px;
-  border-radius: 8px;
+.inbox-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.range-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  color: #4b5563;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .fetch-btn {
-  background: linear-gradient(90deg, #b9814e, #9a6d3f);
-  color: #fff;
   border: none;
-  border-radius: 8px;
-  padding-inline: 0.95rem;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #b9814e, #9a6d3f);
+}
+
+.fetch-btn:hover:not(:disabled) {
+  filter: brightness(1.03);
 }
 
 .fetch-btn:disabled {
-  opacity: 0.72;
+  opacity: 0.7;
+}
+
+.fetch-btn--inline {
+  margin-top: 0.75rem;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.stat-card {
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e8ecf1;
+  background: #f8fafc;
+}
+
+.stat-card--urgent {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.stat-card--info {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.stat-card--spam {
+  border-color: #e5e7eb;
+  background: #f3f4f6;
+}
+
+.stat-value {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #111827;
+}
+
+.stat-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.filter-chip {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #4b5563;
+  border-radius: 999px;
+  padding: 0.38rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filter-chip.active {
+  border-color: #9a6d3f;
+  background: #9a6d3f;
+  color: #fff;
+}
+
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 0.72rem;
+}
+
+.filter-chip:not(.active) .filter-count {
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .empty-inbox {
-  border-radius: 12px;
+  border-radius: 16px;
   border: 1px dashed #d1d5db;
-  padding: 1rem;
+  padding: 2rem 1.25rem;
+  text-align: center;
   color: #6b7280;
+}
+
+.empty-inbox--compact {
+  padding: 1.25rem;
+}
+
+.empty-title {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #374151;
+}
+
+.empty-desc {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.email-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.email-item {
+  border: 1px solid #e8ecf1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.email-item:hover {
+  border-color: #d8dee8;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
+}
+
+.email-item.expanded {
+  border-color: #d4b896;
+  box-shadow: 0 12px 28px rgba(154, 109, 63, 0.1);
+}
+
+.email-summary {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 1rem 1.05rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.email-summary-main {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+
+.label-badge {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.label-badge--urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.label-badge--info {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.label-badge--spam {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.email-text {
+  min-width: 0;
+}
+
+.email-subject {
+  margin: 0 0 0.3rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.35;
+}
+
+.email-preview {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.email-summary-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.confidence-pill {
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.expand-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.email-detail {
+  padding: 0 1.05rem 1.05rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+}
+
+.detail-block {
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.detail-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.detail-value {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.detail-body {
+  margin-top: 0.85rem;
+}
+
+.body-content {
+  margin: 0.35rem 0 0;
+  padding: 0.85rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e8ecf1;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #334155;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.insight-card {
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+}
+
+.insight-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  color: #78350f;
+  font-size: 0.84rem;
+}
+
+.insight-empty {
+  margin: 0.35rem 0 0;
+  color: #a8a29e;
+  font-size: 0.84rem;
+}
+
+.gmail-link {
+  display: inline-flex;
+  margin-top: 0.9rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  background: #111827;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.gmail-link:hover {
+  background: #1f2937;
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .inbox-header {
+    flex-direction: column;
+  }
+
+  .inbox-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stats-row,
+  .detail-grid,
+  .insight-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .email-summary {
+    flex-direction: column;
+  }
+
+  .email-summary-meta {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>

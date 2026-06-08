@@ -1,15 +1,15 @@
 import { apiClient } from './apiClient';
 
-export function registerRequest(payload) {
-  return apiClient.post('/auth/register', payload);
-}
-
 export function loginRequest(payload) {
   return apiClient.post('/auth/login', payload);
 }
 
 export function logoutRequest(payload) {
   return apiClient.post('/auth/logout', payload);
+}
+
+export function validateSessionRequest(payload) {
+  return apiClient.post('/auth/validate', payload);
 }
 
 export function fetchEmailsRequest(payload) {

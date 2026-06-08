@@ -1,0 +1,131 @@
+.vku-alert-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(6, 8, 16, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.vku-alert-modal {
+  width: min(400px, 100%);
+  padding: 1.75rem 1.5rem 1.35rem;
+  border-radius: 24px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(22, 26, 40, 0.95);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  animation: vkuAlertPop 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.vku-alert-modal--success {
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(52, 211, 153, 0.12);
+}
+
+.vku-alert-modal--error {
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(248, 113, 113, 0.12);
+}
+
+.vku-alert-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.vku-alert-modal--success .vku-alert-icon {
+  background: rgba(52, 211, 153, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+
+.vku-alert-modal--error .vku-alert-icon {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+}
+
+.vku-alert-title {
+  margin: 0 0 0.5rem;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f3f4f8;
+}
+
+.vku-alert-text {
+  margin: 0 0 1.25rem;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #9ca3b8;
+}
+
+.vku-alert-btn {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: filter 0.2s, transform 0.2s;
+}
+
+.vku-alert-modal--success .vku-alert-btn {
+  background: linear-gradient(90deg, #34d399, #10b981);
+}
+
+.vku-alert-modal--error .vku-alert-btn {
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+}
+
+.vku-alert-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.vku-alert-fade-enter-active,
+.vku-alert-fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.vku-alert-fade-enter-from,
+.vku-alert-fade-leave-to {
+  opacity: 0;
+}
+
+.vku-alert-fade-enter-active .vku-alert-modal,
+.vku-alert-fade-leave-active .vku-alert-modal {
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.vku-alert-fade-enter-from .vku-alert-modal,
+.vku-alert-fade-leave-to .vku-alert-modal {
+  transform: scale(0.94) translateY(8px);
+  opacity: 0;
+}
+
+@keyframes vkuAlertPop {
+  from {
+    transform: scale(0.94) translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
