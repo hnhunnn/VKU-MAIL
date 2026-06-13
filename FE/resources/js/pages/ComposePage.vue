@@ -24,7 +24,7 @@ defineProps({
   },
 });
 
-defineEmits(['preview-compose', 'send-draft']);
+defineEmits(['preview-compose', 'send-draft', 'update-draft', 'discard-draft']);
 </script>
 
 <template>
@@ -36,5 +36,7 @@ defineEmits(['preview-compose', 'send-draft']);
     :loading="loading"
     @preview-compose="$emit('preview-compose')"
     @send-draft="$emit('send-draft')"
+    @update-draft="$emit('update-draft', $event)"
+    @discard-draft="$emit('discard-draft')"
   />
 </template>

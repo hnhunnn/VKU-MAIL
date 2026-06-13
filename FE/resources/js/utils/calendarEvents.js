@@ -249,6 +249,7 @@ export function buildTimelineFromGoogleEvents(events, referenceDate = new Date()
     const slotEvents = timedEvents.filter(({ start }) => start.getHours() === hour);
     return {
       time: formatHourLabel(hour, locale),
+      hour,
       events: mapTimelineBlocks(slotEvents),
     };
   });
@@ -256,6 +257,7 @@ export function buildTimelineFromGoogleEvents(events, referenceDate = new Date()
   if (allDayEvents.length > 0) {
     slots.unshift({
       time: locale === 'vi' ? 'Cả ngày' : 'All day',
+      hour: null,
       events: mapTimelineBlocks(allDayEvents),
       allDay: true,
     });

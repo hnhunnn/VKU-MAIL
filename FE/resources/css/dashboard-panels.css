@@ -1,5 +1,4 @@
-.vku-app .dash-main .inbox-shell,
-.vku-app .dash-main .compose-shell {
+.vku-app .dash-main .inbox-shell {
   border-radius: var(--dash-radius);
   border: 1px solid var(--dash-border);
   background: var(--dash-surface);
@@ -147,8 +146,7 @@
   background: linear-gradient(90deg, #8b5cf6, #6366f1);
 }
 
-.vku-app--day .dash-main .inbox-shell,
-.vku-app--day .dash-main .compose-shell {
+.vku-app--day .dash-main .inbox-shell {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(234, 136, 60, 0.14);
   box-shadow: 0 14px 36px rgba(234, 88, 12, 0.07);

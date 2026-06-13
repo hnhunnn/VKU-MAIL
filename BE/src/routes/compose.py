@@ -44,12 +44,13 @@ def send_compose_email(payload: SendEmailRequest) -> SendEmailResponse:
         raise HTTPException(status_code=401, detail="Session expired. Please login again.")
     ok, message = send_email(
         username=creds["email"],
-        password=creds["gmail_app_password"],
+        password=creds.get("gmail_app_password", ""),
         to_email=payload.to_email,
         subject=payload.subject,
         body=payload.body,
         attachment_name=payload.attachment_name,
         attachment_base64=payload.attachment_base64,
+        session=creds,
     )
     if not ok:
         raise HTTPException(status_code=400, detail=message)

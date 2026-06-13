@@ -1,6 +1,6 @@
 <script setup>
 
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 
 import SenderAvatar from '../components/SenderAvatar.vue';
 
@@ -281,23 +281,18 @@ const briefPoints = computed(() => {
 
 
 
-function previewBody(body) {
-
-  return truncateText(body, 48);
-
+function emailPreviewLine(email) {
+  if (email.deadline?.length) {
+    return truncateText(email.deadline[0], 48);
+  }
+  const sender = email.sender_name || email.sender_email;
+  if (sender) {
+    return truncateText(sender, 48);
+  }
+  return '';
 }
 
 
-
-onMounted(() => {
-
-  if (props.auth.loggedIn && props.inbox.emails.length === 0) {
-
-    emit('fetch-inbox');
-
-  }
-
-});
 
 </script>
 
@@ -357,7 +352,7 @@ onMounted(() => {
 
         <ul v-else class="dash-email-list">
 
-          <li v-for="(email, idx) in recentEmails" :key="`${email.subject}-${idx}`" class="dash-email-item">
+          <li v-for="(email, idx) in recentEmails" :key="email.imap_id || `${email.subject}-${idx}`" class="dash-email-item">
 
             <SenderAvatar
 
@@ -375,7 +370,7 @@ onMounted(() => {
 
               <p class="dash-email-subject" :title="email.subject">{{ truncateText(email.subject, 72) }}</p>
 
-              <p class="dash-email-preview" :title="email.body">{{ previewBody(email.body) }}</p>
+              <p v-if="emailPreviewLine(email)" class="dash-email-preview">{{ emailPreviewLine(email) }}</p>
 
             </div>
 

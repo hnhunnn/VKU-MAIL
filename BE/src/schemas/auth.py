@@ -24,3 +24,11 @@ class LogoutResponse(BaseModel):
 class ValidateSessionResponse(BaseModel):
     valid: bool
     email: str
+
+
+class GoogleOAuthStartResponse(BaseModel):
+    auth_url: str
+
+
+class GoogleOAuthConfigResponse(BaseModel):
+    configured: bool

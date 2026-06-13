@@ -10,8 +10,8 @@ class FetchEmailsRequest(BaseModel):
 
 
 class EmailInfo(BaseModel):
+    imap_id: str
     subject: str
-    body: str
     time: str
     label: str
     confidence: float
@@ -25,3 +25,13 @@ class EmailInfo(BaseModel):
 
 class FetchEmailsResponse(BaseModel):
     emails: List[EmailInfo]
+
+
+class FetchEmailBodyRequest(BaseModel):
+    session_token: str = Field(min_length=1)
+    imap_id: str = Field(min_length=1)
+
+
+class FetchEmailBodyResponse(BaseModel):
+    imap_id: str
+    body: str

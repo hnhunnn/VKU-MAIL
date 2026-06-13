@@ -8,6 +8,7 @@ import {
   listCalendarEventsRequest,
   startCalendarOAuthRequest,
   syncCalendarRequest,
+  createCalendarEventRequest,
   deleteCalendarEventRequest,
 } from '../services/calendarService';
 
@@ -153,6 +154,56 @@ export function useCalendar(getAuth, getInbox, setMessage, getApiError, getLoadi
     }
   }
 
+  async function createCalendarEvent(payload, options = {}) {
+    const { notify = true } = options;
+    const auth = getAuth();
+    if (!auth.session_token || !calendar.connected) {
+      if (notify) setMessage('danger', t('calendar.notConnected'));
+      return null;
+    }
+
+    const title = (payload?.title || '').trim();
+    const start = (payload?.start || '').trim();
+    if (!title || !start) {
+      if (notify) setMessage('danger', t('calendar.missingFields'));
+      return null;
+    }
+
+    const loading = getLoadingRef();
+    loading.value = true;
+    try {
+      const { data } = await createCalendarEventRequest({
+        session_token: auth.session_token,
+        title,
+        description: payload.description || '',
+        start,
+        end: payload.end || '',
+        all_day: payload.all_day !== false,
+      });
+      const created = data?.event;
+      if (created) {
+        calendar.events = [...calendar.events, created].sort((left, right) => {
+          const leftTime = new Date(left.start).getTime() || 0;
+          const rightTime = new Date(right.start).getTime() || 0;
+          return leftTime - rightTime;
+        });
+      } else {
+        await loadCalendarEvents();
+      }
+      if (notify) {
+        setMessage('success', t('calendar.createOk', { title }));
+      }
+      return created;
+    } catch (error) {
+      if (notify) {
+        setMessage('danger', getApiError(error, t('calendar.createFail')));
+      }
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function deleteCalendarEvent(eventId) {
     const auth = getAuth();
     if (!auth.session_token) return;
@@ -221,6 +272,7 @@ export function useCalendar(getAuth, getInbox, setMessage, getApiError, getLoadi
     disconnectGoogleCalendar,
     loadCalendarEvents,
     syncCalendar,
+    createCalendarEvent,
     deleteCalendarEvent,
     handleOAuthReturn,
   };

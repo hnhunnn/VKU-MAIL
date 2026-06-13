@@ -72,11 +72,19 @@ const props = defineProps({
 
   },
 
+  isDayMode: {
+
+    type: Boolean,
+
+    default: false,
+
+  },
+
 });
 
 
 
-const emit = defineEmits(['connect-google', 'disconnect-google', 'sync-calendar', 'delete-event']);
+const emit = defineEmits(['connect-google', 'disconnect-google', 'sync-calendar', 'create-event', 'delete-event']);
 
 
 
@@ -87,6 +95,138 @@ const { locale, t } = useI18n();
 const viewMode = ref('day');
 
 const focusDate = ref(startOfDay(new Date()));
+
+const showAddForm = ref(false);
+
+const formSlotLabel = ref('');
+
+const eventForm = ref({
+
+  title: '',
+
+  date: '',
+
+  time: '',
+
+  description: '',
+
+});
+
+
+
+function formatIsoDate(date) {
+
+  const year = date.getFullYear();
+
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+
+}
+
+
+
+function formatHourValue(hour) {
+
+  return `${String(hour).padStart(2, '0')}:00`;
+
+}
+
+
+
+function openAddForm(options = {}) {
+
+  const { hour = null, allDay = false } = options;
+
+  eventForm.value = {
+
+    title: '',
+
+    date: formatIsoDate(focusDate.value),
+
+    time: allDay || hour === null ? '' : formatHourValue(hour),
+
+    description: '',
+
+  };
+
+  if (allDay) {
+
+    formSlotLabel.value = t('calendar.allDayOn', { date: formatDateLabel(focusDate.value, locale.value) });
+
+  } else if (hour !== null) {
+
+    formSlotLabel.value = t('calendar.addAtTime', {
+
+      time: formatHourValue(hour),
+
+      date: formatDateLabel(focusDate.value, locale.value),
+
+    });
+
+  } else {
+
+    formSlotLabel.value = '';
+
+  }
+
+  showAddForm.value = true;
+
+}
+
+
+
+function openAddFormFromSlot(slot) {
+
+  if (!props.calendar.connected) return;
+
+  if (slot.allDay) {
+
+    openAddForm({ allDay: true });
+
+    return;
+
+  }
+
+  openAddForm({ hour: slot.hour ?? 0 });
+
+}
+
+
+
+function closeAddForm() {
+
+  showAddForm.value = false;
+
+  formSlotLabel.value = '';
+
+}
+
+
+
+function submitAddForm() {
+
+  const title = eventForm.value.title.trim();
+
+  const date = eventForm.value.date;
+
+  const time = eventForm.value.time.trim();
+
+  if (!title || !date) return;
+
+  const payload = time
+
+    ? { title, description: eventForm.value.description, start: `${date}T${time}:00`, end: '', all_day: false }
+
+    : { title, description: eventForm.value.description, start: date, end: '', all_day: true };
+
+  emit('create-event', payload);
+
+  closeAddForm();
+
+}
 
 
 
@@ -434,6 +574,22 @@ function selectDay(date) {
 
               class="calendar-btn calendar-btn--primary"
 
+              :disabled="loading"
+
+              @click="openAddForm"
+
+            >
+
+              {{ t('calendar.addEvent') }}
+
+            </button>
+
+            <button
+
+              type="button"
+
+              class="calendar-btn calendar-btn--primary"
+
               :disabled="loading || calendar.syncing"
 
               @click="$emit('sync-calendar')"
@@ -586,19 +742,31 @@ function selectDay(date) {
 
           <span v-if="timelineMeta" class="dash-card-meta">{{ timelineMeta }}</span>
 
+          <span v-else-if="viewMode === 'day' && calendar.connected" class="dash-card-meta">{{ t('calendar.clickTimelineHint') }}</span>
+
         </div>
 
 
 
         <div v-if="viewMode === 'day'" class="dash-calendar dash-calendar--full dash-calendar--scroll">
 
-          <p v-if="timeline.length === 0" class="calendar-empty">{{ t('calendar.noEventsThisDay') }}</p>
+          <p v-if="!calendar.connected && timeline.length === 0" class="calendar-empty">{{ t('calendar.noEventsThisDay') }}</p>
 
-          <div v-for="slot in timeline" :key="slot.time" class="dash-cal-row" :class="{ 'dash-cal-row--allday': slot.allDay }">
+          <div v-for="slot in timeline" :key="`${slot.time}-${slot.hour ?? 'allday'}`" class="dash-cal-row" :class="{ 'dash-cal-row--allday': slot.allDay }">
 
             <span class="dash-cal-label">{{ slot.time }}</span>
 
-            <div class="dash-cal-track">
+            <div
+
+              class="dash-cal-track"
+
+              :class="{ 'dash-cal-track--interactive': calendar.connected }"
+
+              :title="calendar.connected ? t('calendar.clickToAdd') : ''"
+
+              @click="openAddFormFromSlot(slot)"
+
+            >
 
               <span
                 v-for="(event, idx) in slot.events"
@@ -607,6 +775,7 @@ function selectDay(date) {
                 :class="`dash-cal-block--${event.tone}`"
                 :style="{ left: event.left, width: event.width }"
                 :title="event.title"
+                @click.stop
               >
                 <span class="dash-cal-block-label">{{ event.title }}</span>
               </span>
@@ -834,6 +1003,180 @@ function selectDay(date) {
       </section>
 
     </div>
+
+    <Teleport to="body">
+
+      <Transition name="cal-modal-fade">
+
+        <div
+
+          v-if="showAddForm"
+
+          class="cal-modal-overlay"
+
+          :class="{ 'cal-modal-overlay--day': isDayMode }"
+
+          role="presentation"
+
+          @click.self="closeAddForm"
+
+          @keydown.esc="closeAddForm"
+
+        >
+
+          <form class="cal-modal" @submit.prevent="submitAddForm">
+
+            <header class="cal-modal-head">
+
+              <div class="cal-modal-head-accent" aria-hidden="true" />
+
+              <div class="cal-modal-head-main">
+
+                <div class="cal-modal-icon" aria-hidden="true">
+
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+
+                    <rect x="3" y="4" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.6" />
+
+                    <path d="M3 9h18M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+
+                    <path d="M12 13v4M10 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+
+                  </svg>
+
+                </div>
+
+                <div>
+
+                  <h2 class="cal-modal-title">{{ t('calendar.addEventTitle') }}</h2>
+
+                  <p class="cal-modal-sub">
+
+                    {{ formSlotLabel || formatDateLabel(focusDate, locale) }}
+
+                  </p>
+
+                </div>
+
+              </div>
+
+              <button type="button" class="cal-modal-close" :aria-label="t('calendar.cancel')" @click="closeAddForm">
+
+                ✕
+
+              </button>
+
+            </header>
+
+
+
+            <div class="cal-modal-body">
+
+              <label class="cal-field cal-field--full">
+
+                <span class="cal-field-label">{{ t('calendar.eventTitle') }}</span>
+
+                <input
+
+                  v-model="eventForm.title"
+
+                  class="cal-input"
+
+                  type="text"
+
+                  required
+
+                  maxlength="200"
+
+                  autocomplete="off"
+
+                  :placeholder="t('calendar.eventTitlePlaceholder')"
+
+                >
+
+              </label>
+
+
+
+              <div class="cal-field-row">
+
+                <label class="cal-field">
+
+                  <span class="cal-field-label">{{ t('calendar.eventDate') }}</span>
+
+                  <input v-model="eventForm.date" class="cal-input" type="date" required>
+
+                </label>
+
+                <label class="cal-field">
+
+                  <span class="cal-field-label">{{ t('calendar.eventTime') }}</span>
+
+                  <input v-model="eventForm.time" class="cal-input" type="time" step="60">
+
+                </label>
+
+              </div>
+
+              <p class="cal-field-hint">{{ t('calendar.eventTimeHint') }}</p>
+
+
+
+              <label class="cal-field cal-field--full">
+
+                <span class="cal-field-label">{{ t('calendar.eventNotes') }}</span>
+
+                <textarea
+
+                  v-model="eventForm.description"
+
+                  class="cal-input cal-input--area"
+
+                  rows="3"
+
+                  maxlength="2000"
+
+                  :placeholder="t('calendar.eventNotesPlaceholder')"
+
+                />
+
+              </label>
+
+            </div>
+
+
+
+            <footer class="cal-modal-foot">
+
+              <button type="button" class="cal-modal-btn cal-modal-btn--ghost" @click="closeAddForm">
+
+                {{ t('calendar.cancel') }}
+
+              </button>
+
+              <button
+
+                type="submit"
+
+                class="cal-modal-btn cal-modal-btn--primary"
+
+                :disabled="loading || !eventForm.title.trim() || !eventForm.date"
+
+              >
+
+                {{ t('calendar.saveEvent') }}
+
+              </button>
+
+            </footer>
+
+          </form>
+
+        </div>
+
+      </Transition>
+
+    </Teleport>
 
   </div>
 

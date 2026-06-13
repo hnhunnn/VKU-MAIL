@@ -1,7 +1,9 @@
 <script setup>
+import { computed, reactive, ref, watch } from 'vue';
+
 import { useI18n } from '../composables/useI18n';
 
-defineProps({
+const props = defineProps({
   templateEntries: {
     type: Array,
     required: true,
@@ -24,149 +26,248 @@ defineProps({
   },
 });
 
-defineEmits(['preview-compose', 'send-draft']);
+const emit = defineEmits(['preview-compose', 'send-draft', 'update-draft', 'discard-draft']);
 
 const { t } = useI18n();
+
+const showTemplates = ref(false);
+const showCc = ref(false);
+const showBcc = ref(false);
+
+const fields = reactive({
+  to: '',
+  cc: '',
+  bcc: '',
+  subject: '',
+  body: '',
+});
+
+let syncingFromDraft = false;
+
+function syncFromDraft(source) {
+  syncingFromDraft = true;
+  fields.to = source?.to || '';
+  fields.cc = source?.cc || '';
+  fields.bcc = source?.bcc || '';
+  fields.subject = source?.subject || '';
+  fields.body = source?.body || '';
+  syncingFromDraft = false;
+}
+
+watch(
+  () => props.draft,
+  (value) => {
+    syncFromDraft(value);
+    if (value?.cc) showCc.value = true;
+    if (value?.bcc) showBcc.value = true;
+  },
+  { immediate: true, deep: true },
+);
+
+function pushDraftUpdate() {
+  emit('update-draft', {
+    to: fields.to.trim(),
+    cc: fields.cc.trim(),
+    bcc: fields.bcc.trim(),
+    subject: fields.subject.trim(),
+    body: fields.body,
+  });
+}
+
+watch(fields, () => {
+  if (syncingFromDraft) return;
+  pushDraftUpdate();
+}, { deep: true });
+
+const canSend = computed(
+  () => props.auth.loggedIn && fields.to.trim().length > 0 && !props.loading,
+);
+
+function handleSend() {
+  pushDraftUpdate();
+  emit('send-draft');
+}
+
+function handleDiscard() {
+  fields.to = '';
+  fields.cc = '';
+  fields.bcc = '';
+  fields.subject = '';
+  fields.body = '';
+  showCc.value = false;
+  showBcc.value = false;
+  emit('discard-draft');
+}
+
+function handleApplyTemplate() {
+  emit('preview-compose');
+}
 </script>
 
 <template>
-  <section class="compose-shell">
-    <header class="compose-toolbar">
-      <span class="range-chip">Template-based draft</span>
-      <button
-        type="button"
-        class="preview-btn"
-        :disabled="loading || !auth.loggedIn"
-        @click="$emit('preview-compose')"
-      >
-        {{ loading ? 'Working…' : 'Preview email' }}
-      </button>
+  <section class="gmail-compose">
+    <header class="gmail-compose__titlebar">
+      <h2 class="gmail-compose__title">{{ t('compose.newMessage') }}</h2>
+      <div class="gmail-compose__titlebar-actions">
+        <button
+          type="button"
+          class="gmail-compose__text-btn"
+          :class="{ 'gmail-compose__text-btn--active': showTemplates }"
+          @click="showTemplates = !showTemplates"
+        >
+          {{ t('compose.templates') }}
+        </button>
+        <button
+          type="button"
+          class="gmail-compose__icon-btn"
+          :title="t('compose.discard')"
+          @click="handleDiscard"
+        >
+          {{ t('compose.discard') }}
+        </button>
+      </div>
     </header>
 
-    <div v-if="templateEntries.length === 0" class="empty-compose">
-      Templates are not loaded yet. Switch to this tab again to retry.
+    <div v-if="templateEntries.length === 0" class="gmail-compose__empty">
+      {{ t('compose.emptyTemplates') }}
     </div>
 
-      <div class="row g-3">
-        <div class="col-md-6">
-          <label class="form-label">{{ t('compose.template') }}</label>
-          <select v-model="composeForm.template_key" class="form-select">
-            <option v-for="[key, item] in templateEntries" :key="key" :value="key">{{ item.name }}</option>
+    <div v-else-if="showTemplates" class="gmail-compose__templates">
+      <div class="gmail-compose__templates-grid">
+        <div class="field-full">
+          <label>{{ t('compose.template') }}</label>
+          <select v-model="composeForm.template_key">
+            <option v-for="[key, item] in templateEntries" :key="key" :value="key">
+              {{ item.name }}
+            </option>
           </select>
         </div>
-        <div class="col-md-6">
-          <label class="form-label">Lecturer Email</label>
-          <input v-model="composeForm.lecturer_email" type="email" class="form-control" />
+        <div>
+          <label>{{ t('compose.lecturerEmail') }}</label>
+          <input v-model="composeForm.lecturer_email" type="email" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Student Name</label>
-          <input v-model="composeForm.student_name" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.lecturerName') }}</label>
+          <input v-model="composeForm.lecturer_name" type="text" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Student ID</label>
-          <input v-model="composeForm.student_id" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.studentName') }}</label>
+          <input v-model="composeForm.student_name" type="text" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Lecturer Name</label>
-          <input v-model="composeForm.lecturer_name" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.studentId') }}</label>
+          <input v-model="composeForm.student_id" type="text" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Home Class</label>
-          <input v-model="composeForm.home_class" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.homeClass') }}</label>
+          <input v-model="composeForm.home_class" type="text" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Course Name</label>
-          <input v-model="composeForm.course_name" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.courseName') }}</label>
+          <input v-model="composeForm.course_name" type="text" />
         </div>
-        <div class="col-md-4">
-          <label class="form-label">Class Module</label>
-          <input v-model="composeForm.class_module" type="text" class="form-control" />
+        <div>
+          <label>{{ t('compose.classModule') }}</label>
+          <input v-model="composeForm.class_module" type="text" />
         </div>
-        <div class="col-12">
-          <label class="form-label">Reason</label>
-          <textarea v-model="composeForm.reason" rows="3" class="form-control"></textarea>
+        <div class="field-full">
+          <label>{{ t('compose.reason') }}</label>
+          <textarea v-model="composeForm.reason" rows="2" />
+        </div>
+      </div>
+      <button
+        type="button"
+        class="gmail-compose__apply-template"
+        :disabled="loading || !auth.loggedIn"
+        @click="handleApplyTemplate"
+      >
+        {{ loading ? t('compose.working') : t('compose.applyTemplate') }}
+      </button>
+    </div>
+
+    <div class="gmail-compose__fields">
+      <div class="gmail-field gmail-field--from">
+        <span class="gmail-field__label">{{ t('compose.from') }}</span>
+        <span class="gmail-field__value">{{ auth.email || t('compose.fromPlaceholder') }}</span>
+      </div>
+
+      <div class="gmail-field">
+        <span class="gmail-field__label">{{ t('compose.to') }}</span>
+        <input
+          v-model="fields.to"
+          type="email"
+          class="gmail-field__input"
+          :placeholder="t('compose.toPlaceholder')"
+          autocomplete="off"
+        />
+        <div class="gmail-field__links">
+          <button
+            type="button"
+            class="gmail-field__link"
+            :class="{ 'is-active': showCc }"
+            @click="showCc = !showCc"
+          >
+            {{ t('compose.cc') }}
+          </button>
+          <button
+            type="button"
+            class="gmail-field__link"
+            :class="{ 'is-active': showBcc }"
+            @click="showBcc = !showBcc"
+          >
+            {{ t('compose.bcc') }}
+          </button>
         </div>
       </div>
 
-      <div v-if="draft" class="draft-box">
-        <p><strong>{{ t('compose.to') }}</strong> {{ draft.to }}</p>
-        <p><strong>{{ t('compose.subject') }}</strong> {{ draft.subject }}</p>
-        <label class="form-label"><strong>{{ t('compose.body') }}</strong></label>
-        <textarea class="form-control mb-3" rows="10" :value="draft.body" readonly></textarea>
-        <button class="btn send-btn" :disabled="loading || !auth.loggedIn" @click="$emit('send-draft')">{{ t('compose.send') }}</button>
+      <div v-if="showCc" class="gmail-field">
+        <span class="gmail-field__label">{{ t('compose.cc') }}</span>
+        <input
+          v-model="fields.cc"
+          type="email"
+          class="gmail-field__input"
+          :placeholder="t('compose.ccPlaceholder')"
+          autocomplete="off"
+        />
       </div>
+
+      <div v-if="showBcc" class="gmail-field">
+        <span class="gmail-field__label">{{ t('compose.bcc') }}</span>
+        <input
+          v-model="fields.bcc"
+          type="email"
+          class="gmail-field__input"
+          :placeholder="t('compose.bccPlaceholder')"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="gmail-field gmail-field--subject">
+        <input
+          v-model="fields.subject"
+          type="text"
+          class="gmail-field__input"
+          :placeholder="t('compose.subjectPlaceholder')"
+        />
+      </div>
+
+      <textarea
+        v-model="fields.body"
+        class="gmail-compose__body"
+        :placeholder="t('compose.bodyPlaceholder')"
+      />
+    </div>
+
+    <footer class="gmail-compose__footer">
+      <button
+        type="button"
+        class="gmail-send-btn"
+        :disabled="!canSend"
+        @click="handleSend"
+      >
+        {{ t('compose.send') }}
+      </button>
+      <span class="gmail-compose__footer-hint">{{ t('compose.footerHint') }}</span>
+    </footer>
   </section>
 </template>
-
-<style scoped>
-.compose-shell {
-  border-radius: 22px;
-  border: 1px solid #e8ecf1;
-  background: #ffffff;
-  padding: clamp(1.1rem, 2.5vw, 1.6rem);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
-}
-
-.compose-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.range-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.32rem 0.75rem;
-  border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #e5e7eb;
-  color: #4b5563;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.empty-compose {
-  margin-bottom: 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
-  background: #f8fafc;
-  border: 1px dashed #d1d5db;
-  color: #6b7280;
-  font-size: 0.88rem;
-}
-
-.preview-btn {
-  background: linear-gradient(90deg, #b9814e, #9a6d3f);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  padding: 0.55rem 1rem;
-  font-size: 0.84rem;
-  font-weight: 600;
-}
-
-.preview-btn:disabled {
-  opacity: 0.72;
-}
-
-.draft-box {
-  border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  padding: 1rem;
-  background: #f8fafc;
-}
-
-.send-btn {
-  background: #047857;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding-inline: 1rem;
-}
-
-.send-btn:disabled {
-  opacity: 0.72;
-}
-</style>

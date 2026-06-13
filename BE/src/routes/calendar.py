@@ -18,15 +18,13 @@ from src.schemas.calendar import (
     UpdateEventRequest,
 )
 from src.services import calendar_service
-from src.services.account_service import attach_google_oauth, get_session_credentials, require_session
+from src.services.account_service import get_session_credentials, require_session
+from src.services.session_store import persist_session
 from src.services.google_oauth_service import (
     create_authorization_url,
-    exchange_code_for_token,
     is_google_oauth_configured,
-    live_settings,
-    oauth_error_redirect,
-    parse_oauth_state,
 )
+from src.services.oauth_callback_handler import handle_google_oauth_callback
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 logger = logging.getLogger(__name__)
@@ -58,6 +56,7 @@ def start_oauth(payload: OAuthStartRequest) -> OAuthStartResponse:
         auth_url, code_verifier = create_authorization_url(payload.session_token)
         if code_verifier:
             session["oauth_code_verifier"] = code_verifier
+            persist_session(payload.session_token, session)
         return OAuthStartResponse(auth_url=auth_url)
     except ValueError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
@@ -68,24 +67,7 @@ def start_oauth(payload: OAuthStartRequest) -> OAuthStartResponse:
 @router.get("/oauth/callback")
 def oauth_callback(request: Request, code: str = "", state: str = "") -> RedirectResponse:
     _configured_or_503()
-    frontend = live_settings().google_frontend_url
-    callback_url = str(request.url)
-    try:
-        session_token = parse_oauth_state(state)
-        if not session_token or not code:
-            return RedirectResponse(oauth_error_redirect(frontend, "invalid_state"))
-
-        session = require_session(session_token)
-        code_verifier = session.pop("oauth_code_verifier", "") or ""
-        oauth_data = exchange_code_for_token(code, callback_url, code_verifier)
-        attach_google_oauth(session_token, oauth_data)
-        return RedirectResponse(f"{frontend.rstrip('/')}/?calendar=connected")
-    except ValueError as exc:
-        logger.warning("OAuth callback rejected: %s", exc)
-        return RedirectResponse(oauth_error_redirect(frontend, "oauth_failed", str(exc)))
-    except Exception as exc:
-        logger.exception("OAuth callback failed")
-        return RedirectResponse(oauth_error_redirect(frontend, "oauth_failed", str(exc)))
+    return handle_google_oauth_callback(request, code, state)
 
 
 @router.post("/status", response_model=CalendarStatusResponse)

@@ -16,13 +16,40 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  loadEmailBody: {
+    type: Function,
+    required: true,
+  },
 });
 
-defineEmits(['fetch-inbox']);
+const emit = defineEmits(['fetch-inbox', 'change-days']);
+
+const dayOptions = computed(() => [
+  { days: 1, label: t('inbox.today') },
+  { days: 3, label: t('inbox.daysShort', { days: 3 }) },
+  { days: 5, label: t('inbox.daysShort', { days: 5 }) },
+]);
+
+const rangeLabel = computed(() => {
+  if (props.inbox.days === 1) {
+    return t('inbox.today');
+  }
+  return t('inbox.lastDays', { days: props.inbox.days });
+});
+
+function selectDays(days) {
+  if (props.inbox.days === days || props.loading || props.inbox.refreshing) {
+    return;
+  }
+  emit('change-days', days);
+}
 
 const { t } = useI18n();
 const activeFilter = ref('all');
 const expandedIndex = ref(null);
+const bodyById = ref({});
+const bodyLoadingId = ref('');
+const bodyErrors = ref({});
 
 const labelMeta = {
   Urgent: { tone: 'urgent', icon: '!' },
@@ -59,8 +86,38 @@ const filteredEmails = computed(() => {
   return props.inbox.emails.filter((email) => email.label === activeFilter.value);
 });
 
-function toggleExpand(idx) {
-  expandedIndex.value = expandedIndex.value === idx ? null : idx;
+function listPreview(email) {
+  if (email.deadline?.length) {
+    return email.deadline[0];
+  }
+  const sender = email.sender_name || email.sender_email;
+  if (sender) {
+    return sender;
+  }
+  return t('inbox.previewHint');
+}
+
+async function toggleExpand(idx) {
+  if (expandedIndex.value === idx) {
+    expandedIndex.value = null;
+    return;
+  }
+
+  expandedIndex.value = idx;
+  const email = filteredEmails.value[idx];
+  if (!email?.imap_id || bodyById.value[email.imap_id]) {
+    return;
+  }
+
+  bodyLoadingId.value = email.imap_id;
+  delete bodyErrors.value[email.imap_id];
+  try {
+    bodyById.value[email.imap_id] = await props.loadEmailBody(email.imap_id);
+  } catch {
+    bodyErrors.value[email.imap_id] = t('inbox.bodyLoadFail');
+  } finally {
+    bodyLoadingId.value = '';
+  }
 }
 
 function labelTone(label) {
@@ -71,29 +128,37 @@ function formatConfidence(value) {
   return `${Number(value).toFixed(1)}%`;
 }
 
-function previewBody(body) {
-  const text = String(body || '').replace(/\s+/g, ' ').trim();
-  if (text.length <= 140) {
-    return text;
-  }
-  return `${text.slice(0, 140)}…`;
-}
 </script>
 
 <template>
   <section class="inbox-shell">
     <header class="inbox-header">
+      <div class="inbox-day-range" role="group" :aria-label="t('inbox.rangeLabel')">
+        <button
+          v-for="option in dayOptions"
+          :key="option.days"
+          type="button"
+          class="day-range-btn"
+          :class="{ 'day-range-btn--active': inbox.days === option.days }"
+          :disabled="loading || inbox.refreshing || !auth.loggedIn"
+          @click="selectDays(option.days)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
       <div class="inbox-actions">
-        <span class="range-chip">{{ t('inbox.lastDays', { days: inbox.days }) }}</span>
+        <span class="range-chip">{{ rangeLabel }}</span>
+        <span v-if="inbox.refreshing" class="range-chip range-chip--sync">{{ t('inbox.fetching') }}</span>
         <button
           type="button"
           class="fetch-btn"
-          :disabled="loading || !auth.loggedIn"
+          :disabled="loading || inbox.refreshing || !auth.loggedIn"
           @click="$emit('fetch-inbox')"
         >
           {{ loading ? t('inbox.fetching') : t('inbox.refresh') }}
         </button>
       </div>
+      <p class="inbox-auto-sync-hint">{{ t('inbox.autoSync') }} · {{ t('inbox.privacyNote') }}</p>
     </header>
 
     <div v-if="inbox.emails.length > 0" class="stats-row">
@@ -146,7 +211,7 @@ function previewBody(body) {
     <ul v-else class="email-list">
       <li
         v-for="(email, idx) in filteredEmails"
-        :key="`${email.subject}-${idx}`"
+        :key="email.imap_id || `${email.subject}-${idx}`"
         class="email-item"
         :class="{ expanded: expandedIndex === idx }"
       >
@@ -163,7 +228,7 @@ function previewBody(body) {
             </span>
             <div class="email-text">
               <h3 class="email-subject">{{ email.subject }}</h3>
-              <p class="email-preview">{{ previewBody(email.body) }}</p>
+              <p class="email-preview">{{ listPreview(email) }}</p>
             </div>
           </div>
           <div class="email-summary-meta">
@@ -186,7 +251,10 @@ function previewBody(body) {
 
           <div class="detail-body">
             <p class="detail-label">{{ t('inbox.message') }}</p>
-            <pre class="body-content">{{ email.body }}</pre>
+            <p v-if="bodyLoadingId === email.imap_id" class="body-status">{{ t('inbox.bodyLoading') }}</p>
+            <p v-else-if="bodyErrors[email.imap_id]" class="body-status body-status--error">{{ bodyErrors[email.imap_id] }}</p>
+            <pre v-else-if="bodyById[email.imap_id]" class="body-content">{{ bodyById[email.imap_id] }}</pre>
+            <p v-else class="body-status">{{ t('inbox.previewHint') }}</p>
           </div>
 
           <div v-if="email.label === 'Urgent'" class="insight-grid">
@@ -226,15 +294,56 @@ function previewBody(body) {
 
 .inbox-header {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
   margin-bottom: 1.25rem;
+}
+
+.inbox-day-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.day-range-btn {
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  background: #fff;
+  color: #4b5563;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.day-range-btn--active {
+  border-color: transparent;
+  color: #fff;
+  background: linear-gradient(90deg, #b9814e, #9a6d3f);
+}
+
+.day-range-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.inbox-auto-sync-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.range-chip--sync {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
 }
 
 .inbox-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.55rem;
   flex-shrink: 0;
 }
@@ -537,6 +646,16 @@ function previewBody(body) {
 
 .detail-body {
   margin-top: 0.85rem;
+}
+
+.body-status {
+  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.body-status--error {
+  color: #b42318;
 }
 
 .body-content {

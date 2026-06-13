@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from googleapiclient.discovery import build
 
 from src.schemas.calendar import CalendarEventItem, EmailDeadlineInput
+from src.services.session_store import maybe_persist_session
 from src.services.google_oauth_service import refresh_credentials_if_needed, store_to_credentials
 from src.utils.date_utils import deadline_sync_key, default_event_window, parse_deadline_to_date, to_rfc3339
 
@@ -21,6 +22,7 @@ def _require_oauth(session: Dict[str, Any]) -> Dict[str, Any]:
 def _save_refreshed_oauth(session: Dict[str, Any], credentials, refreshed: bool) -> None:
     if refreshed:
         session["google_oauth"] = store_to_credentials(credentials)
+        maybe_persist_session(session)
 
 
 def _calendar_client(session: Dict[str, Any]):
@@ -145,6 +147,7 @@ def sync_calendar(
     pushed = push_email_deadlines(session, emails)
     events = list_events(session, days=90)
     session["last_synced_at"] = datetime.utcnow().isoformat() + "Z"
+    maybe_persist_session(session)
     return events, pushed, len(events)
 
 
@@ -218,9 +221,11 @@ def delete_event(session: Dict[str, Any], event_id: str) -> None:
     for key, value in list(synced.items()):
         if value == event_id:
             synced.pop(key, None)
+    maybe_persist_session(session)
 
 
 def disconnect_calendar(session: Dict[str, Any]) -> None:
     session.pop("google_oauth", None)
     session.pop("synced_deadline_keys", None)
     session.pop("last_synced_at", None)
+    maybe_persist_session(session)

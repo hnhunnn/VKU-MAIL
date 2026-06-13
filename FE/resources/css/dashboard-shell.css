@@ -371,6 +371,26 @@
   min-width: 0;
 }
 
+.vku-app .dash-cal-track--interactive {
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vku-app .dash-cal-track--interactive:hover {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.2);
+}
+
+.vku-app .dash-cal-track--interactive:active {
+  background: rgba(99, 102, 241, 0.16);
+}
+
+.vku-app .dash-cal-row--allday .dash-cal-track--interactive:hover {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.35);
+}
+
 .vku-app .dash-cal-block {
   position: absolute;
   top: 5px;
@@ -722,6 +742,309 @@
 .vku-app .calendar-btn:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* Add-event modal (teleported to body — self-contained theme vars) */
+.cal-modal-overlay {
+  --cal-text: #f3f4f8;
+  --cal-muted: #a8b0c4;
+  --cal-surface: linear-gradient(165deg, #1e2436 0%, #141824 100%);
+  --cal-surface-border: rgba(255, 255, 255, 0.12);
+  --cal-input-bg: rgba(255, 255, 255, 0.1);
+  --cal-input-border: rgba(255, 255, 255, 0.16);
+  --cal-input-text: #ffffff;
+  --cal-placeholder: #9aa3b8;
+  --cal-foot-bg: rgba(0, 0, 0, 0.18);
+  --cal-foot-border: rgba(255, 255, 255, 0.08);
+  --cal-ghost-bg: rgba(255, 255, 255, 0.06);
+  --cal-ghost-hover: rgba(255, 255, 255, 0.11);
+  --cal-ghost-border: rgba(255, 255, 255, 0.14);
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(6, 8, 14, 0.78);
+  backdrop-filter: blur(8px);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  color: var(--cal-text);
+  color-scheme: dark;
+}
+
+.cal-modal-overlay--day {
+  --cal-text: #2c2418;
+  --cal-muted: #6b5a48;
+  --cal-surface: linear-gradient(165deg, #fffdf8 0%, #fff7ed 100%);
+  --cal-surface-border: rgba(234, 136, 60, 0.22);
+  --cal-input-bg: #ffffff;
+  --cal-input-border: rgba(234, 136, 60, 0.28);
+  --cal-input-text: #1a1612;
+  --cal-placeholder: #9a8b7a;
+  --cal-foot-bg: rgba(255, 247, 237, 0.85);
+  --cal-foot-border: rgba(234, 136, 60, 0.14);
+  --cal-ghost-bg: #ffffff;
+  --cal-ghost-hover: #fff7ed;
+  --cal-ghost-border: rgba(234, 136, 60, 0.28);
+  background: rgba(44, 36, 24, 0.42);
+  color-scheme: light;
+}
+
+.cal-modal {
+  width: min(100%, 440px);
+  border-radius: 20px;
+  border: 1px solid var(--cal-surface-border);
+  background: var(--cal-surface);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  overflow: hidden;
+}
+
+.cal-modal-overlay--day .cal-modal {
+  box-shadow: 0 24px 60px rgba(44, 36, 24, 0.2);
+}
+
+.cal-modal-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem 1rem;
+}
+
+.cal-modal-head-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #8b5cf6, #6366f1, #3b82f6);
+}
+
+.cal-modal-head-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.cal-modal-icon {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.15);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.cal-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--cal-text);
+  line-height: 1.3;
+}
+
+.cal-modal-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--cal-muted);
+  line-height: 1.4;
+}
+
+.cal-modal-close {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 10px;
+  background: var(--cal-ghost-bg);
+  color: var(--cal-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cal-modal-close:hover {
+  background: var(--cal-ghost-hover);
+  color: var(--cal-text);
+}
+
+.cal-modal-body {
+  padding: 0 1.25rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.cal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.cal-field--full {
+  margin-bottom: 0.65rem;
+}
+
+.cal-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+@media (max-width: 480px) {
+  .cal-field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cal-field-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--cal-muted);
+}
+
+.cal-input {
+  width: 100%;
+  border: 1px solid var(--cal-input-border);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--cal-input-text);
+  background: var(--cal-input-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  -webkit-text-fill-color: var(--cal-input-text);
+}
+
+.cal-input::placeholder {
+  color: var(--cal-placeholder);
+  opacity: 1;
+  font-weight: 400;
+}
+
+.cal-input:focus {
+  outline: none;
+  border-color: rgba(139, 92, 246, 0.65);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+  background: var(--cal-input-bg);
+}
+
+.cal-modal-overlay--day .cal-input:focus {
+  border-color: rgba(139, 92, 246, 0.5);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
+}
+
+.cal-input--area {
+  resize: vertical;
+  min-height: 88px;
+  line-height: 1.45;
+}
+
+.cal-field-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.72rem;
+  color: var(--cal-muted);
+}
+
+.cal-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 1.25rem 1.2rem;
+  border-top: 1px solid var(--cal-foot-border);
+  background: var(--cal-foot-bg);
+}
+
+.cal-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.6rem 1.15rem;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.cal-modal-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.cal-modal-btn--ghost {
+  min-width: 96px;
+  border: 1px solid var(--cal-ghost-border);
+  background: var(--cal-ghost-bg);
+  color: var(--cal-text);
+}
+
+.cal-modal-btn--ghost:hover:not(:disabled) {
+  background: var(--cal-ghost-hover);
+  border-color: rgba(139, 92, 246, 0.35);
+}
+
+.cal-modal-btn--primary {
+  min-width: 168px;
+  border: none;
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.38);
+}
+
+.cal-modal-btn--primary:hover:not(:disabled) {
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.48);
+}
+
+.cal-modal-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.cal-modal-fade-enter-active,
+.cal-modal-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.cal-modal-fade-enter-active .cal-modal,
+.cal-modal-fade-leave-active .cal-modal {
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.cal-modal-fade-enter-from,
+.cal-modal-fade-leave-to {
+  opacity: 0;
+}
+
+.cal-modal-fade-enter-from .cal-modal,
+.cal-modal-fade-leave-to .cal-modal {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+
+.vku-app--day .dash-cal-track--interactive:hover {
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.28);
 }
 
 .vku-app .calendar-empty {

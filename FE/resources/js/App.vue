@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import AppAlertModal from './components/AppAlertModal.vue';
 import { useAssistant } from './composables/useAssistant';
 import { useI18n } from './composables/useI18n';
+import FloatingChatWidget from './components/FloatingChatWidget.vue';
 import CalendarPage from './pages/CalendarPage.vue';
 import ComposePage from './pages/ComposePage.vue';
 import DashboardPage from './pages/DashboardPage.vue';
@@ -13,6 +14,8 @@ import { apiBaseUrl } from './services/apiClient';
 import '../css/app-alert.css';
 import '../css/dashboard-shell.css';
 import '../css/dashboard-panels.css';
+import '../css/compose-gmail.css';
+import '../css/floating-chat.css';
 
 const { locale, t, toggleLocale } = useI18n();
 
@@ -35,16 +38,44 @@ const {
   draft,
   templateEntries,
   login,
+  loginWithGoogle,
+  googleLoginConfigured,
+  chatConfigured,
+  chatLoading,
+  chatMessages,
+  chatSelectedEmail,
+  chatPendingDraft,
+  chatPendingCalendarEvent,
+  sendChat,
+  loadChatWeekEmails,
+  selectChatEmail,
+  clearChatEmailFocus,
+  openChatDraftInCompose,
+  sendChatDraft,
+  selectChatDraft,
+  promptDraftAddRecipient,
+  promptDraftRevise,
+  clearChatPendingDraft,
+  selectChatCalendarDraft,
+  promptCalendarRevise,
+  confirmChatCalendarEvent,
+  clearChatPendingCalendar,
+  syncInboxForChat,
   logout,
   fetchInbox,
+  loadEmailBody,
+  setInboxDays,
   previewCompose,
   sendDraft,
+  updateComposeDraft,
+  discardComposeDraft,
   switchTab,
   clearMessage,
   calendar,
   connectGoogleCalendar,
   disconnectGoogleCalendar,
   syncCalendar,
+  createCalendarEvent,
   deleteCalendarEvent,
 } = useAssistant();
 
@@ -95,7 +126,9 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
     :loading="loading"
     :message="message"
     :api-base-url="apiBaseUrl"
+    :google-login-configured="googleLoginConfigured"
     @login="login"
+    @google-login="loginWithGoogle"
     @back-to-intro="guestView = 'intro'"
   />
 
@@ -211,9 +244,11 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
         :inbox="inbox"
         :calendar="calendar"
         :loading="loading"
+        :is-day-mode="isDayMode"
         @connect-google="connectGoogleCalendar"
         @disconnect-google="disconnectGoogleCalendar"
         @sync-calendar="syncCalendar"
+        @create-event="createCalendarEvent"
         @delete-event="deleteCalendarEvent"
       />
 
@@ -222,7 +257,9 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
         :inbox="inbox"
         :auth="auth"
         :loading="loading"
+        :load-email-body="loadEmailBody"
         @fetch-inbox="fetchInbox"
+        @change-days="setInboxDays"
       />
 
       <ComposePage
@@ -234,7 +271,35 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
         :loading="loading"
         @preview-compose="previewCompose"
         @send-draft="sendDraft"
+        @update-draft="updateComposeDraft"
+        @discard-draft="discardComposeDraft"
       />
     </main>
+
+    <FloatingChatWidget
+      :messages="chatMessages"
+      :loading="chatLoading"
+      :configured="chatConfigured"
+      :auth="auth"
+      :selected-email="chatSelectedEmail"
+      :pending-draft-id="chatPendingDraft?.draftId || ''"
+      :pending-calendar-draft-id="chatPendingCalendarEvent?.draftId || ''"
+      @send="sendChat"
+      @sync-inbox="syncInboxForChat"
+      @list-week-emails="loadChatWeekEmails"
+      @select-email="selectChatEmail"
+      @clear-email-focus="clearChatEmailFocus"
+      @open-compose-draft="openChatDraftInCompose"
+      @send-compose-draft="sendChatDraft"
+      @select-draft="selectChatDraft"
+      @draft-add-recipient="promptDraftAddRecipient"
+      @draft-revise="promptDraftRevise"
+      @cancel-draft="clearChatPendingDraft(true)"
+      @select-calendar-draft="selectChatCalendarDraft"
+      @calendar-revise="promptCalendarRevise"
+      @confirm-calendar-draft="confirmChatCalendarEvent"
+      @cancel-calendar-draft="clearChatPendingCalendar(true)"
+      @connect-calendar="connectGoogleCalendar"
+    />
   </div>
 </template>

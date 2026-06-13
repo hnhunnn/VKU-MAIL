@@ -24,9 +24,13 @@ defineProps({
     type: String,
     required: true,
   },
+  googleLoginConfigured: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-defineEmits(['login', 'back-to-intro']);
+defineEmits(['login', 'google-login', 'back-to-intro']);
 </script>
 
 <template>
@@ -58,7 +62,9 @@ defineEmits(['login', 'back-to-intro']);
       <LoginCard
         :auth="auth"
         :loading="loading"
+        :google-login-configured="googleLoginConfigured"
         @login="$emit('login')"
+        @google-login="$emit('google-login')"
       />
     </div>
 

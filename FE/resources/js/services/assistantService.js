@@ -1,5 +1,13 @@
 import { apiClient } from './apiClient';
 
+export function fetchGoogleAuthConfigRequest() {
+  return apiClient.get('/auth/google/config');
+}
+
+export function startGoogleLoginRequest() {
+  return apiClient.post('/auth/google/start');
+}
+
 export function loginRequest(payload) {
   return apiClient.post('/auth/login', payload);
 }
@@ -16,6 +24,10 @@ export function fetchEmailsRequest(payload) {
   return apiClient.post('/emails/fetch', payload);
 }
 
+export function fetchEmailBodyRequest(payload) {
+  return apiClient.post('/emails/body', payload);
+}
+
 export function fetchTemplatesRequest() {
   return apiClient.get('/templates');
 }
@@ -26,4 +38,24 @@ export function previewComposeRequest(payload) {
 
 export function sendComposeRequest(payload) {
   return apiClient.post('/compose/send', payload);
+}
+
+export function fetchChatStatusRequest() {
+  return apiClient.get('/chat/status');
+}
+
+export function sendChatRequest(payload) {
+  return apiClient.post('/chat', payload, { timeout: 90000 });
+}
+
+export function fetchChatEmailsRequest(payload) {
+  return apiClient.post('/chat/emails', payload);
+}
+
+export function fetchChatComposeDraftRequest(payload) {
+  return apiClient.post('/chat/compose-draft', payload, { timeout: 90000 });
+}
+
+export function fetchChatCalendarDraftRequest(payload) {
+  return apiClient.post('/chat/calendar-draft', payload, { timeout: 90000 });
 }
