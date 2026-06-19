@@ -10,6 +10,37 @@ from src.db.base import Base
 from src.utils.text_utils import gravatar_url
 
 
+class StudentProfile(Base):
+    __tablename__ = "student_profiles"
+
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    student_name: Mapped[str] = mapped_column(String(255), default="")
+    student_id: Mapped[str] = mapped_column(String(64), default="")
+    home_class: Mapped[str] = mapped_column(String(128), default="")
+    class_module: Mapped[str] = mapped_column(String(128), default="")
+    course_name: Mapped[str] = mapped_column(String(255), default="")
+    phone: Mapped[str] = mapped_column(String(32), default="")
+    default_lecturer_email: Mapped[str] = mapped_column(String(320), default="")
+    default_lecturer_name: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "student_name": self.student_name or "",
+            "student_id": self.student_id or "",
+            "home_class": self.home_class or "",
+            "class_module": self.class_module or "",
+            "course_name": self.course_name or "",
+            "phone": self.phone or "",
+            "default_lecturer_email": self.default_lecturer_email or "",
+            "default_lecturer_name": self.default_lecturer_name or "",
+        }
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
 

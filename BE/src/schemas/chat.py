@@ -15,6 +15,7 @@ class ChatEmailItem(BaseModel):
     label: str
     time: str
     sender_name: str = ""
+    sender_email: str = ""
 
 
 class ChatEmailListRequest(BaseModel):

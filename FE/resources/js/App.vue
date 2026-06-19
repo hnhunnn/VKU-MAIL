@@ -9,6 +9,7 @@ import ComposePage from './pages/ComposePage.vue';
 import DashboardPage from './pages/DashboardPage.vue';
 import InboxPage from './pages/InboxPage.vue';
 import LoginPage from './pages/LoginPage.vue';
+import ProfilePage from './pages/ProfilePage.vue';
 import SystemIntroPage from './pages/SystemIntroPage.vue';
 import { apiBaseUrl } from './services/apiClient';
 import '../css/app-alert.css';
@@ -34,8 +35,10 @@ const {
   message,
   auth,
   inbox,
+  inboxFocusImapId,
   composeForm,
   draft,
+  studentProfile,
   templateEntries,
   login,
   loginWithGoogle,
@@ -49,6 +52,7 @@ const {
   sendChat,
   loadChatWeekEmails,
   selectChatEmail,
+  clearInboxFocus,
   clearChatEmailFocus,
   openChatDraftInCompose,
   sendChatDraft,
@@ -69,6 +73,7 @@ const {
   sendDraft,
   updateComposeDraft,
   discardComposeDraft,
+  saveProfile,
   switchTab,
   clearMessage,
   calendar,
@@ -103,6 +108,12 @@ const pageMeta = computed(() => {
     return {
       title: t('pages.calendarTitle'),
       subtitle: t('pages.calendarSub'),
+    };
+  }
+  if (activeTab.value === 'profile') {
+    return {
+      title: t('pages.profileTitle'),
+      subtitle: t('pages.profileSub'),
     };
   }
   return null;
@@ -173,6 +184,18 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
       </nav>
 
       <div class="dash-sidebar-foot">
+        <button
+          type="button"
+          class="dash-nav-btn"
+          :class="{ active: activeTab === 'profile' }"
+          :title="t('nav.profile')"
+          @click="switchTab('profile')"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.5" />
+            <path d="M5 20c1.2-3 3.6-4.5 7-4.5s5.8 1.5 7 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
         <button
           type="button"
           class="dash-nav-btn dash-lang-btn"
@@ -258,8 +281,10 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
         :auth="auth"
         :loading="loading"
         :load-email-body="loadEmailBody"
+        :focus-imap-id="inboxFocusImapId"
         @fetch-inbox="fetchInbox"
         @change-days="setInboxDays"
+        @focus-handled="clearInboxFocus"
       />
 
       <ComposePage
@@ -273,6 +298,14 @@ const dashBrandLogoUrl = '/images/dash-brand-logo.png';
         @send-draft="sendDraft"
         @update-draft="updateComposeDraft"
         @discard-draft="discardComposeDraft"
+      />
+
+      <ProfilePage
+        v-else-if="activeTab === 'profile'"
+        :profile="studentProfile"
+        :auth="auth"
+        :loading="loading"
+        @save-profile="saveProfile"
       />
     </main>
 

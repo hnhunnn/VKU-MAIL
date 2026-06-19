@@ -1,16 +1,18 @@
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.config.settings import settings
+from src.utils.date_utils import VN_TZ
 from src.repositories import session_repository
 from src.services.email_service import fetch_email_body
 from src.services.openrouter_service import generate_text_with_fallback
 
 logger = logging.getLogger(__name__)
 
+# Lịch sử chat trong RAM (theo session_token); regex nhận diện intent câu hỏi.
 _CHAT_HISTORY: Dict[str, List[Dict[str, str]]] = {}
 MAX_HISTORY = 8
 MAX_CONTEXT_EMAILS = 5
@@ -21,6 +23,25 @@ _WEEK_LIST_INTENT_RE = re.compile(
     r"(danh\s*s[aá]ch|li[eê]t\s*k[eê]|xem|hi[eê]n|show|list).{0,24}(mail|email|th[uư])"
     r"|(mail|email).{0,24}(tu[aầ]n|week|7\s*ng[aà]y)"
     r"|t[aấ]t\s*c[aả]\s*(mail|email)",
+    re.IGNORECASE | re.UNICODE,
+)
+_TODAY_BRIEF_INTENT_RE = re.compile(
+    r"h[oô]m\s*nay.{0,32}(th[oô]ng\s*b[aá]o|mail|email|tin|gì|gi)"
+    r"|(th[oô]ng\s*b[aá]o|mail|email|tin).{0,24}h[oô]m\s*nay"
+    r"|c[oó]\s*(mail|email|th[oô]ng\s*b[aá]o).{0,20}h[oô]m\s*nay"
+    r"|h[oô]m\s*nay\s+c[oó]\s*(gì|gi|mail|email|th[oô]ng\s*b[aá]o)",
+    re.IGNORECASE | re.UNICODE,
+)
+_URGENT_WEEK_BRIEF_INTENT_RE = re.compile(
+    r"(tu[aầ]n|7\s*ng[aà]y).{0,40}(email|mail|th[uư]).{0,32}(kh[aẩ]n|urgent|gấp|gap)"
+    r"|(email|mail|th[uư]).{0,32}(kh[aẩ]n|urgent|gấp|gap).{0,24}(tu[aầ]n|7\s*ng[aà]y)"
+    r"|(c[oó]|c[ò])\s*(email|mail|th[uư]).{0,32}(kh[aẩ]n|urgent|gấp|gap)"
+    r"|(email|mail|th[uư]).{0,24}(kh[aẩ]n|urgent|gấp|gap).{0,16}(n[aà]o|kh[oô]ng)",
+    re.IGNORECASE | re.UNICODE,
+)
+_CALENDAR_TODAY_QUESTION_RE = re.compile(
+    r"(?:xem|ki[eể]m\s*tra|li[eê]t\s*k[eê]|có).{0,24}(?:lịch|lich|calendar|sự\s*kiện)"
+    r"|(?:lịch|lich|calendar).{0,24}h[oô]m\s*nay",
     re.IGNORECASE | re.UNICODE,
 )
 _SENDER_QUESTION_RE = re.compile(
@@ -34,9 +55,20 @@ _SUMMARY_QUESTION_RE = re.compile(
     r"n[oó]i\s*g[iì]|noi\s*gi|email\s*n[aà]y\s*(l[aà]|n[oó]i)|mail\s*n[aà]y",
     re.IGNORECASE | re.UNICODE,
 )
+_REPLY_QUOTE_RE = re.compile(r'^\[Trả lời:\s*".*?"\]\s*', re.DOTALL)
+
+
+def _strip_reply_quote(question: str) -> str:
+    """Bỏ prefix [Trả lời: \"...\"] mà FE gắn khi reply tin nhắn."""
+    text = (question or "").strip()
+    match = _REPLY_QUOTE_RE.match(text)
+    if match:
+        return text[match.end() :].strip()
+    return text
 
 
 def clear_chat_history(session_token: str) -> None:
+    """Xóa lịch sử hội thoại trong RAM khi logout."""
     _CHAT_HISTORY.pop(session_token, None)
 
 
@@ -45,13 +77,175 @@ def is_llm_configured() -> bool:
 
 
 def is_week_list_intent(question: str) -> bool:
+    """Nhận diện câu hỏi kiểu danh sách mail tuần."""
     normalized = (question or "").strip().lower()
     if not normalized:
         return False
     return bool(_WEEK_LIST_INTENT_RE.search(normalized))
 
 
+def is_today_brief_intent(question: str) -> bool:
+    """Nhận diện câu hỏi thông báo / mail hôm nay (không tính câu về lịch)."""
+    normalized = (question or "").strip().lower()
+    if not normalized:
+        return False
+    if _CALENDAR_TODAY_QUESTION_RE.search(normalized):
+        return False
+    return bool(_TODAY_BRIEF_INTENT_RE.search(normalized))
+
+
+def is_urgent_week_brief_intent(question: str) -> bool:
+    """Nhận diện câu hỏi email khẩn (Urgent) trong tuần."""
+    normalized = (question or "").strip().lower()
+    if not normalized:
+        return False
+    if _SUMMARY_QUESTION_RE.search(normalized):
+        return False
+    return bool(_URGENT_WEEK_BRIEF_INTENT_RE.search(normalized))
+
+
+def _email_vn_date(email_meta: Dict[str, Any]) -> Optional[date]:
+    parsed_time = _parse_email_time(email_meta.get("time", ""))
+    if parsed_time is None:
+        return None
+    return parsed_time.astimezone(VN_TZ).date()
+
+
+def _filter_emails_for_day(
+    emails: List[Dict[str, Any]],
+    *,
+    day: Optional[date] = None,
+    include_spam: bool = False,
+) -> List[Dict[str, Any]]:
+    """Lọc email thuộc một ngày (mặc định hôm nay), sắp xếp mới nhất trước."""
+    target_day = day or datetime.now(VN_TZ).date()
+    items: List[Dict[str, Any]] = []
+
+    for email_meta in emails:
+        if not include_spam and _is_spam_email(email_meta):
+            continue
+        email_day = _email_vn_date(email_meta)
+        if email_day != target_day:
+            continue
+        items.append(email_meta)
+
+    items.sort(
+        key=lambda item: _parse_email_time(item.get("time", "")) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    return items
+
+
+def _to_pickable_items(emails: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Rút field tối thiểu để FE hiển thị danh sách email chọn được."""
+    return [
+        {
+            "imap_id": item.get("imap_id", ""),
+            "subject": item.get("subject", ""),
+            "label": item.get("label", "Info"),
+            "time": item.get("time", ""),
+            "sender_name": item.get("sender_name", ""),
+            "sender_email": item.get("sender_email", ""),
+        }
+        for item in emails
+    ]
+
+
+def build_today_brief_reply(session_token: str) -> Tuple[str, List[Dict[str, str]], str]:
+    """Trả danh sách mail hôm nay theo nhóm Urgent/Info — không gọi LLM."""
+    emails = _filter_emails_for_day(_list_session_emails(session_token))
+    today = datetime.now(VN_TZ).date()
+    today_label = today.strftime("%d/%m/%Y")
+
+    if not emails:
+        return (
+            f"Hôm nay ({today_label}) chưa thấy email thông báo nào trong hộp thư đã đồng bộ. "
+            "Hãy đồng bộ Inbox trước, rồi hỏi lại.",
+            [],
+            "list",
+        )
+
+    urgent = [item for item in emails if item.get("label") == "Urgent"]
+    info = [item for item in emails if item.get("label") == "Info"]
+    other = [item for item in emails if item.get("label") not in {"Urgent", "Info"}]
+
+    lines = [f"Hôm nay ({today_label}) có {len(emails)} email trong hộp thư đã đồng bộ:"]
+
+    def append_group(title: str, group: List[Dict[str, Any]]) -> None:
+        """In một nhóm nhãn vào phần trả lời danh sách hôm nay."""
+        if not group:
+            return
+        lines.append("")
+        lines.append(f"{title} ({len(group)}):")
+        for item in group:
+            sender = item.get("sender_name") or item.get("sender_email") or "Không rõ người gửi"
+            lines.append(f"• [{item.get('label', 'Info')}] {item.get('subject', '')} — {sender}")
+
+    append_group("Khẩn / Urgent", urgent)
+    append_group("Thông tin / Info", info)
+    if other:
+        append_group("Khác", other)
+
+    lines.append("")
+    lines.append("Chọn một email bên dưới để hỏi chi tiết hoặc soạn thư trả lời (tóm tắt, deadline, người gửi…).")
+    return "\n".join(lines), _to_pickable_items(emails), "list"
+
+
+def _filter_emails_in_window(
+    emails: List[Dict[str, Any]],
+    *,
+    days: int = 7,
+    label: Optional[str] = None,
+    include_spam: bool = False,
+) -> List[Dict[str, Any]]:
+    """Lọc email trong N ngày gần đây; có thể lọc thêm theo nhãn."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    items: List[Dict[str, Any]] = []
+
+    for email_meta in emails:
+        if not include_spam and _is_spam_email(email_meta):
+            continue
+        if label is not None and email_meta.get("label") != label:
+            continue
+        parsed_time = _parse_email_time(email_meta.get("time", ""))
+        if parsed_time is not None and parsed_time < cutoff:
+            continue
+        items.append(email_meta)
+
+    items.sort(
+        key=lambda item: _parse_email_time(item.get("time", "")) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    return items
+
+
+def build_urgent_week_brief_reply(session_token: str, days: int = 7) -> Tuple[str, List[Dict[str, str]], str]:
+    """Trả danh sách mail Urgent trong N ngày — không gọi LLM."""
+    emails = _filter_emails_in_window(
+        _list_session_emails(session_token),
+        days=days,
+        label="Urgent",
+    )
+    if not emails:
+        return (
+            f"Trong {days} ngày gần đây chưa thấy email khẩn (Urgent) nào trong hộp thư đã đồng bộ. "
+            "Hãy đồng bộ Inbox trước, rồi hỏi lại.",
+            [],
+            "list",
+        )
+
+    lines = [f"Trong {days} ngày gần đây có {len(emails)} email khẩn (Urgent):"]
+    for item in emails:
+        sender = item.get("sender_name") or item.get("sender_email") or "Không rõ người gửi"
+        lines.append(f"• {item.get('subject', '')} — {sender}")
+
+    lines.append("")
+    lines.append("Chọn một email bên dưới để hỏi chi tiết hoặc soạn thư trả lời (tóm tắt, deadline, người gửi…).")
+    return "\n".join(lines), _to_pickable_items(emails), "list"
+
+
 def build_week_list_reply(session_token: str, days: int = 7) -> Tuple[str, List[Dict[str, str]], str]:
+    """Trả danh sách mọi mail trong N ngày — không gọi LLM."""
     emails = list_pickable_emails(session_token, days)
     if not emails:
         return (
@@ -67,14 +261,17 @@ def build_week_list_reply(session_token: str, days: int = 7) -> Tuple[str, List[
 
 
 def _tokenize(text: str) -> set[str]:
+    """Tách câu thành tập từ (bỏ từ 1 ký tự) để so khớp email."""
     return {token for token in _WORD_RE.findall((text or "").lower()) if len(token) > 1}
 
 
 def _list_session_emails(session_token: str) -> List[Dict[str, Any]]:
+    """Lấy metadata email đã đồng bộ trong phiên từ DB."""
     return session_repository.list_cached_emails(session_token)
 
 
 def _score_email(question: str, email_meta: Dict[str, Any]) -> float:
+    """Chấm điểm mức liên quan giữa câu hỏi và metadata email."""
     question_tokens = _tokenize(question)
     if not question_tokens:
         return 0.0
@@ -103,10 +300,12 @@ def _score_email(question: str, email_meta: Dict[str, Any]) -> float:
 
 
 def _is_spam_email(email_meta: Dict[str, Any]) -> bool:
+    """True nếu email được gán nhãn Spam."""
     return (email_meta.get("label") or "").lower() == "spam"
 
 
 def _pick_relevant_emails(question: str, emails: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Chọn tối đa MAX_CONTEXT_EMAILS mail phù hợp nhất với câu hỏi."""
     if not emails:
         return []
 
@@ -134,6 +333,7 @@ def _fetch_email_context(
     session: Dict[str, Any],
     email_meta: Dict[str, Any],
 ) -> Dict[str, Any]:
+    """Gộp metadata + tải body từ Gmail (cắt BODY_SNIPPET_LIMIT ký tự)."""
     imap_id = email_meta.get("imap_id", "")
     body = ""
     if imap_id:
@@ -161,6 +361,7 @@ def _fetch_email_context(
 
 
 def _format_history(session_token: str) -> str:
+    """Format 4 lượt chat gần nhất thành chuỗi đưa vào prompt LLM."""
     history = _CHAT_HISTORY.get(session_token, [])
     if not history:
         return ""
@@ -172,6 +373,7 @@ def _format_history(session_token: str) -> str:
 
 
 def _build_prompt(question: str, contexts: List[Dict[str, Any]], history: str) -> str:
+    """Ghép prompt tiếng Việt: quy tắc + lịch sử + context email + câu hỏi."""
     context_blocks = []
     for index, ctx in enumerate(contexts, start=1):
         deadlines = ", ".join(ctx.get("deadline") or []) or "không có"
@@ -216,6 +418,7 @@ def _build_prompt(question: str, contexts: List[Dict[str, Any]], history: str) -
 
 
 def _focused_metadata_answer(question: str, ctx: Dict[str, Any]) -> Optional[str]:
+    """Trả lời rule-based (người gửi / tóm tắt) khi chỉ có 1 email — không cần LLM."""
     subject = ctx.get("subject", "")
     sender_name = ctx.get("sender_name", "").strip()
     sender_email = ctx.get("sender_email", "").strip()
@@ -249,6 +452,7 @@ def _focused_metadata_answer(question: str, ctx: Dict[str, Any]) -> Optional[str
 
 
 def _fallback_answer(question: str, contexts: List[Dict[str, Any]]) -> str:
+    """Trả lời dự phòng khi không có OpenRouter hoặc LLM lỗi."""
     if not contexts:
         return (
             "Tôi chưa có email nào trong phiên làm việc. "
@@ -281,6 +485,7 @@ def _fallback_answer(question: str, contexts: List[Dict[str, Any]]) -> str:
 
 
 def _parse_email_time(time_value: str) -> Optional[datetime]:
+    """Parse chuỗi thời gian email (RFC) sang datetime UTC."""
     if not time_value:
         return None
     try:
@@ -293,36 +498,13 @@ def _parse_email_time(time_value: str) -> Optional[datetime]:
 
 
 def list_pickable_emails(session_token: str, days: int = 7) -> List[Dict[str, str]]:
-    emails = _list_session_emails(session_token)
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-    items: List[Dict[str, Any]] = []
-
-    for email_meta in emails:
-        if _is_spam_email(email_meta):
-            continue
-        parsed_time = _parse_email_time(email_meta.get("time", ""))
-        if parsed_time is not None and parsed_time < cutoff:
-            continue
-        items.append(email_meta)
-
-    items.sort(
-        key=lambda item: _parse_email_time(item.get("time", "")) or datetime.min.replace(tzinfo=timezone.utc),
-        reverse=True,
-    )
-
-    return [
-        {
-            "imap_id": item.get("imap_id", ""),
-            "subject": item.get("subject", ""),
-            "label": item.get("label", "Info"),
-            "time": item.get("time", ""),
-            "sender_name": item.get("sender_name", ""),
-        }
-        for item in items
-    ]
+    """API danh sách email chọn được trong N ngày (cho /chat/emails)."""
+    items = _filter_emails_in_window(_list_session_emails(session_token), days=days)
+    return _to_pickable_items(items)
 
 
 def _find_email_by_id(emails: List[Dict[str, Any]], imap_id: str) -> Optional[Dict[str, Any]]:
+    """Tìm metadata email theo imap_id trong cache phiên."""
     for email_meta in emails:
         if email_meta.get("imap_id") == imap_id:
             return email_meta
@@ -330,6 +512,7 @@ def _find_email_by_id(emails: List[Dict[str, Any]], imap_id: str) -> Optional[Di
 
 
 def _to_sources(contexts: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Rút tối đa 3 nguồn tham khảo (subject, label…) trả về FE."""
     sources = [
         {
             "imap_id": ctx.get("imap_id", ""),
@@ -348,12 +531,23 @@ def answer_question(
     question: str,
     focus_imap_id: Optional[str] = None,
 ) -> Tuple[str, List[Dict[str, str]], str, List[Dict[str, str]]]:
+    """Điểm vào chat Q&A: intent danh sách → chọn email → LLM hoặc fallback."""
     session_token = session.get("session_token", "")
     cleaned_question = question.strip()
     if not cleaned_question:
         raise ValueError("Message cannot be empty.")
 
-    if not focus_imap_id and is_week_list_intent(cleaned_question):
+    intent_question = _strip_reply_quote(cleaned_question)
+
+    if not focus_imap_id and is_today_brief_intent(intent_question):
+        answer, pickable, mode = build_today_brief_reply(session_token)
+        return answer, [], mode, pickable
+
+    if not focus_imap_id and is_urgent_week_brief_intent(intent_question):
+        answer, pickable, mode = build_urgent_week_brief_reply(session_token)
+        return answer, [], mode, pickable
+
+    if not focus_imap_id and is_week_list_intent(intent_question):
         answer, pickable, mode = build_week_list_reply(session_token)
         return answer, [], mode, pickable
 

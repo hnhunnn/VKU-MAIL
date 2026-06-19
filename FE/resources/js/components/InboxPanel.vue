@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from '../composables/useI18n';
 import SenderAvatar from './SenderAvatar.vue';
 
@@ -20,9 +20,13 @@ const props = defineProps({
     type: Function,
     required: true,
   },
+  focusImapId: {
+    type: String,
+    default: '',
+  },
 });
 
-const emit = defineEmits(['fetch-inbox', 'change-days']);
+const emit = defineEmits(['fetch-inbox', 'change-days', 'focus-handled']);
 
 const dayOptions = computed(() => [
   { days: 1, label: t('inbox.today') },
@@ -96,6 +100,44 @@ function listPreview(email) {
   }
   return t('inbox.previewHint');
 }
+
+async function focusEmailById(imapId) {
+  if (!imapId) {
+    return;
+  }
+
+  const exists = props.inbox.emails.some((email) => email.imap_id === imapId);
+  if (!exists) {
+    emit('focus-handled');
+    return;
+  }
+
+  activeFilter.value = 'all';
+  await nextTick();
+
+  const idx = filteredEmails.value.findIndex((email) => email.imap_id === imapId);
+  if (idx < 0) {
+    emit('focus-handled');
+    return;
+  }
+
+  await toggleExpand(idx);
+  await nextTick();
+
+  const target = document.querySelector(`[data-imap-id="${imapId}"]`);
+  target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  emit('focus-handled');
+}
+
+watch(
+  () => props.focusImapId,
+  (imapId) => {
+    if (imapId) {
+      focusEmailById(imapId);
+    }
+  },
+  { immediate: true },
+);
 
 async function toggleExpand(idx) {
   if (expandedIndex.value === idx) {
@@ -213,7 +255,11 @@ function formatConfidence(value) {
         v-for="(email, idx) in filteredEmails"
         :key="email.imap_id || `${email.subject}-${idx}`"
         class="email-item"
-        :class="{ expanded: expandedIndex === idx }"
+        :class="{
+          expanded: expandedIndex === idx,
+          'email-item--focused': focusImapId && email.imap_id === focusImapId,
+        }"
+        :data-imap-id="email.imap_id"
       >
         <button type="button" class="email-summary" @click="toggleExpand(idx)">
           <div class="email-summary-main">

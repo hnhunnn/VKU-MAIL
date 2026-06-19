@@ -12,9 +12,11 @@ import {
   fetchEmailsRequest,
   fetchGoogleAuthConfigRequest,
   fetchTemplatesRequest,
+  loadProfileRequest,
   loginRequest,
   logoutRequest,
   previewComposeRequest,
+  saveProfileRequest,
   sendChatRequest,
   sendComposeRequest,
   startGoogleLoginRequest,
@@ -76,6 +78,7 @@ export function useAssistant() {
   const chatSelectedEmail = ref(null);
   const chatPendingDraft = ref(null);
   const chatPendingCalendarEvent = ref(null);
+  const inboxFocusImapId = ref('');
   const message = reactive({ type: '', text: '' });
 
   const auth = reactive({
@@ -108,6 +111,17 @@ export function useAssistant() {
     reason: '',
   });
   const draft = ref(null);
+
+  const studentProfile = reactive({
+    student_name: '',
+    student_id: '',
+    home_class: '',
+    class_module: '',
+    course_name: '',
+    phone: '',
+    default_lecturer_email: '',
+    default_lecturer_name: '',
+  });
 
   const templateEntries = computed(() => Object.entries(templates.value));
 
@@ -282,11 +296,69 @@ export function useAssistant() {
     return data.body || '';
   }
 
+  function applyProfileToComposeForm(profile = studentProfile) {
+    composeForm.student_name = profile.student_name || '';
+    composeForm.student_id = profile.student_id || '';
+    composeForm.home_class = profile.home_class || '';
+    composeForm.class_module = profile.class_module || '';
+    composeForm.course_name = profile.course_name || '';
+    composeForm.lecturer_email = profile.default_lecturer_email || composeForm.lecturer_email;
+    composeForm.lecturer_name = profile.default_lecturer_name || composeForm.lecturer_name;
+  }
+
+  function applyProfilePayload(profile) {
+    studentProfile.student_name = profile.student_name || '';
+    studentProfile.student_id = profile.student_id || '';
+    studentProfile.home_class = profile.home_class || '';
+    studentProfile.class_module = profile.class_module || '';
+    studentProfile.course_name = profile.course_name || '';
+    studentProfile.phone = profile.phone || '';
+    studentProfile.default_lecturer_email = profile.default_lecturer_email || '';
+    studentProfile.default_lecturer_name = profile.default_lecturer_name || '';
+    applyProfileToComposeForm(studentProfile);
+  }
+
+  async function loadProfile() {
+    if (!auth.loggedIn || !auth.session_token) {
+      return;
+    }
+
+    try {
+      const { data } = await loadProfileRequest({ session_token: auth.session_token });
+      applyProfilePayload(data.profile || {});
+    } catch {
+      // Profile is optional; ignore load errors here.
+    }
+  }
+
+  async function saveProfile(profilePayload) {
+    if (!auth.loggedIn || !auth.session_token) {
+      setMessage('danger', t('auth.needLogin'));
+      return;
+    }
+
+    clearMessage();
+    loading.value = true;
+    try {
+      const { data } = await saveProfileRequest({
+        session_token: auth.session_token,
+        ...profilePayload,
+      });
+      applyProfilePayload(data.profile || profilePayload);
+      setMessage('success', t('profile.saved'));
+    } catch (error) {
+      setMessage('danger', getApiError(error, t('profile.saveFailed')));
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function bootstrapSessionData({ silentInbox = true } = {}) {
     if (!auth.loggedIn || !auth.session_token) {
       return;
     }
 
+    await loadProfile();
     await fetchInbox({ silent: silentInbox });
     await calendarApi.refreshStatus();
     if (calendarApi.calendar.connected) {
@@ -482,6 +554,42 @@ export function useAssistant() {
     return `[Trả lời: "${quoted}"]\n${text}`;
   }
 
+  function findPickableEmailById(imapId) {
+    if (!imapId) return null;
+    for (let i = chatMessages.value.length - 1; i >= 0; i -= 1) {
+      const emails = chatMessages.value[i].pickableEmails;
+      if (!emails?.length) continue;
+      const match = emails.find((item) => item.imap_id === imapId);
+      if (match) return match;
+    }
+    return null;
+  }
+
+  function resolveReplyToImapId(replyTo = null) {
+    if (chatSelectedEmail.value?.imap_id) {
+      return chatSelectedEmail.value.imap_id;
+    }
+    if (replyTo?.pickableEmails?.length === 1 && replyTo.pickableEmails[0]?.imap_id) {
+      return replyTo.pickableEmails[0].imap_id;
+    }
+    for (let i = chatMessages.value.length - 1; i >= 0; i -= 1) {
+      const msg = chatMessages.value[i];
+      if (msg.role === 'assistant' && msg.pickableEmails?.length === 1 && msg.pickableEmails[0]?.imap_id) {
+        return msg.pickableEmails[0].imap_id;
+      }
+      if (msg.role === 'user') {
+        break;
+      }
+    }
+    return null;
+  }
+
+  function focusChatEmail(email) {
+    if (!email?.imap_id) return;
+    chatSelectedEmail.value = email;
+    inboxFocusImapId.value = email.imap_id;
+  }
+
   async function sendChat(payload) {
     const text = typeof payload === 'string' ? payload : payload?.text;
     const replyTo = typeof payload === 'object' ? payload?.replyTo : null;
@@ -545,13 +653,13 @@ export function useAssistant() {
       return;
     }
 
-    if (isCalendarIntent(cleaned) && !replyTo) {
+    if (isCalendarIntent(cleaned) && !chatPendingCalendarEvent.value) {
       await requestChatCalendarDraft(cleaned, { reset: true });
       return;
     }
 
-    if (isComposeIntent(cleaned) && !replyTo) {
-      await requestChatEmailDraft(cleaned, { reset: true });
+    if (isComposeIntent(cleaned) && !chatPendingDraft.value) {
+      await requestChatEmailDraft(cleaned, { reset: true, replyTo });
       return;
     }
 
@@ -615,12 +723,11 @@ export function useAssistant() {
   }
 
   function selectChatEmail(email) {
-    chatSelectedEmail.value = email;
-    chatMessages.value.push({
-      role: 'assistant',
-      text: t('chat.emailSelected', { subject: email.subject }),
-      sources: [],
-    });
+    focusChatEmail(email);
+  }
+
+  function clearInboxFocus() {
+    inboxFocusImapId.value = '';
   }
 
   function clearChatEmailFocus() {
@@ -957,8 +1064,15 @@ export function useAssistant() {
         session_token: auth.session_token,
         instruction: cleaned,
       };
-      if (chatSelectedEmail.value?.imap_id) {
-        payload.reply_to_imap_id = chatSelectedEmail.value.imap_id;
+      const replyImapId = options.replyToImapId || resolveReplyToImapId(options.replyTo);
+      if (replyImapId) {
+        payload.reply_to_imap_id = replyImapId;
+        if (!chatSelectedEmail.value?.imap_id) {
+          const email = findPickableEmailById(replyImapId);
+          if (email) {
+            focusChatEmail(email);
+          }
+        }
       }
       const { data } = await fetchChatComposeDraftRequest(payload);
       const emailDraft = buildEmailDraftFromApi(data.draft);
@@ -1117,8 +1231,10 @@ export function useAssistant() {
     message,
     auth,
     inbox,
+    inboxFocusImapId,
     composeForm,
     draft,
+    studentProfile,
     templateEntries,
     login,
     loginWithGoogle,
@@ -1132,6 +1248,7 @@ export function useAssistant() {
     sendChat,
     loadChatWeekEmails,
     selectChatEmail,
+    clearInboxFocus,
     clearChatEmailFocus,
     requestChatEmailDraft,
     reviseChatEmailDraft,
@@ -1157,6 +1274,8 @@ export function useAssistant() {
     sendDraft,
     updateComposeDraft,
     discardComposeDraft,
+    loadProfile,
+    saveProfile,
     switchTab,
     clearMessage,
     calendar: calendarApi.calendar,

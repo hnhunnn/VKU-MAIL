@@ -237,6 +237,7 @@
 .vku-app .dash-card--span-3 { grid-column: span 3; }
 .vku-app .dash-card--span-7 { grid-column: span 7; }
 .vku-app .dash-card--span-5b { grid-column: span 5; }
+.vku-app .dash-card--span-12 { grid-column: span 12; }
 
 .vku-app .dash-card-head {
   display: flex;
@@ -614,6 +615,70 @@
   display: grid;
   gap: 0.85rem;
   min-width: 0;
+}
+
+.vku-app .dash-mpl-section {
+  margin-top: 0.15rem;
+}
+
+.vku-app .dash-mpl-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .dash-mpl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 40rem;
+  gap: 1rem;
+}
+
+.vku-app .dash-mpl-figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.vku-app .dash-mpl-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.65rem;
+  border: 1px solid var(--dash-border);
+  background: #fff;
+}
+
+.vku-app .dash-mpl-caption {
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--dash-muted);
+  text-align: center;
+}
+
+.vku-app .dash-mpl-meta {
+  margin: 0.85rem 0 0;
+  font-size: 0.72rem;
+  color: var(--dash-muted);
+}
+
+.vku-app .dash-mpl-error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #f87171;
+}
+
+.vku-app .dash-mpl-placeholder {
+  margin: 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--dash-muted);
+  border: 1px dashed var(--dash-border);
+  border-radius: 0.65rem;
+}
+
+.vku-app .dash-mpl-regen-btn {
+  flex-shrink: 0;
 }
 
 .vku-app .dash-bar-row {
@@ -1546,7 +1611,8 @@
   .vku-app .dash-card--span-5,
   .vku-app .dash-card--span-3,
   .vku-app .dash-card--span-7,
-  .vku-app .dash-card--span-5b {
+  .vku-app .dash-card--span-5b,
+  .vku-app .dash-card--span-12 {
     grid-column: span 12;
   }
 }

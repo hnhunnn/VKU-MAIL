@@ -29,7 +29,7 @@ const navLinks = [
   { href: '#problem', label: 'Vấn đề' },
   { href: '#features', label: 'Tính năng' },
   { href: '#pipeline', label: 'Kiến trúc AI' },
-  { href: '#chatbot', label: 'Chatbot RAG' },
+  { href: '#chatbot', label: 'Chatbot AI' },
   { href: '#security', label: 'Bảo mật' },
 ];
 
@@ -53,9 +53,9 @@ const features = [
   {
     num: '03',
     icon: '💬',
-    title: 'Chatbot RAG thông minh',
-    body: 'Trợ lý ảo hỏi đáp trực tiếp trên nội dung email cá nhân. Sử dụng RAG + ChromaDB, không hallucination, trả lời chính xác ngữ cảnh.',
-    tech: ['RAG', 'LangChain', 'ChromaDB'],
+    title: 'Chatbot AI thông minh',
+    body: 'Trợ lý hỏi đáp trên metadata email đã đồng bộ và nội dung Gmail lấy theo yêu cầu. OpenRouter (LLM) tổng hợp câu trả lời từ ngữ cảnh thực — không bịa đặt ngoài email của bạn.',
+    tech: ['OpenRouter', 'Neon PostgreSQL', 'IMAP'],
     delay: 'd3',
   },
   {
@@ -78,8 +78,8 @@ const features = [
     num: '06',
     icon: '🔒',
     title: 'Bảo mật & Quyền riêng tư',
-    body: 'Không lưu mật khẩu, sử dụng App Password và OAuth 2.0 của Google. Chính sách No-Store — dữ liệu chỉ trong session.',
-    tech: ['OAuth 2.0', 'App Password', 'No-Store'],
+    body: 'Metadata email lưu trên Neon PostgreSQL; mật khẩu ứng dụng được mã hóa. Nội dung thư chỉ tải từ Gmail khi cần và không lưu vào database.',
+    tech: ['Neon PostgreSQL', 'App Password', 'No body store'],
     delay: 'd6',
   },
 ];
@@ -106,10 +106,10 @@ const labelCards = [
   { type: 'spam', icon: '⚪', label: 'Spam', desc: 'Quảng cáo, lừa đảo, không liên quan học tập', delay: 'd4' },
 ];
 
-const ragSteps = [
-  { icon: '📦', label: 'Bước 1 — Embedding', desc: 'Email được cắt thành chunks → chuyển thành vector và lưu vào ChromaDB / FAISS', delay: 'd1' },
-  { icon: '🔍', label: 'Bước 2 — Retrieval', desc: 'Khi hỏi "Hạn đóng học phí là khi nào?" — tìm kiếm vector gần nhất trong CSDL', delay: 'd2' },
-  { icon: '🤖', label: 'Bước 3 — Generation', desc: 'LLM (Gemini / GPT-4o-mini) tổng hợp câu trả lời từ context thực tế qua LangChain', delay: 'd3' },
+const chatFlowSteps = [
+  { icon: '📦', label: 'Bước 1 — Cache metadata', desc: 'Sau đồng bộ Inbox, tiêu đề, người gửi và nhãn PhoBERT được lưu trên Neon PostgreSQL', delay: 'd1' },
+  { icon: '🔍', label: 'Bước 2 — Chọn email liên quan', desc: 'Hệ thống khớp câu hỏi với email trong phiên (từ khóa, nhãn Urgent, email đang chọn)', delay: 'd2' },
+  { icon: '🤖', label: 'Bước 3 — Generation', desc: 'OpenRouter tổng hợp câu trả lời từ metadata + nội dung Gmail vừa tải (body không persist)', delay: 'd3' },
 ];
 
 const chatMessages = [
@@ -143,7 +143,7 @@ const securityCards = [
   {
     icon: '🗑️',
     title: 'Chính sách No-Store — Không lưu dữ liệu nhạy cảm',
-    body: 'Mật khẩu ứng dụng chỉ tồn tại trong Session Memory và bị hủy ngay khi đăng xuất hoặc đóng tab. Không có nguy cơ rò rỉ từ cơ sở dữ liệu.',
+    body: 'Mật khẩu ứng dụng chỉ dùng để kết nối IMAP và được mã hóa trong phiên trên Neon. Đăng xuất xóa phiên; metadata email không chứa nội dung thư.',
     delay: 'd3',
   },
 ];
@@ -158,7 +158,7 @@ const impactItems = [
   {
     icon: '🤖',
     title: 'Tiên phong ứng dụng AI Tiếng Việt',
-    body: 'PhoBERT + RAG + LLM API — bộ ba công nghệ NLP tối ưu nhất cho môi trường giáo dục số',
+    body: 'PhoBERT + OpenRouter + Neon PostgreSQL — bộ ba phù hợp phân loại và hỏi đáp email học vụ tiếng Việt',
     delay: 'd2',
   },
   {
@@ -402,15 +402,15 @@ function goLogin() {
         </h1>
         <p class="hero-sub">
           Tự động phân loại, tóm tắt và hỗ trợ sinh viên VKU quản lý thông tin học tập thông minh —
-          sử dụng PhoBERT, RAG và Google API.
+          sử dụng PhoBERT, OpenRouter và Neon PostgreSQL.
         </p>
         <div class="hero-tags">
           <span class="tag urgent">🔴 Urgent</span>
           <span class="tag info">🔵 Info</span>
           <span class="tag spam">⚪ Spam</span>
           <span class="tag">PhoBERT</span>
-          <span class="tag">RAG</span>
-          <span class="tag">LangChain</span>
+          <span class="tag">OpenRouter</span>
+          <span class="tag">Neon PostgreSQL</span>
         </div>
         <div class="hero-cta-row">
           <a href="#problem" class="btn-primary">Khám phá hệ thống</a>
@@ -555,13 +555,13 @@ function goLogin() {
       <div class="chatbot-grid">
         <div class="chatbot-text reveal-left">
           <div class="section-label">Trợ lý ảo thông minh</div>
-          <h2 class="section-title">Chatbot RAG — <em>Hỏi Gì Cũng Biết</em></h2>
+          <h2 class="section-title">Chatbot AI — <em>Hỏi Gì Cũng Biết</em></h2>
           <p class="section-body">
-            Không hallucination. Chatbot trả lời dựa 100% trên nội dung email thực tế của sinh viên, không bịa đặt thông tin.
+            Không hallucination. Chatbot trả lời dựa trên metadata đã đồng bộ và nội dung Gmail lấy theo yêu cầu — không bịa đặt thông tin.
           </p>
           <div class="rag-steps">
             <div
-              v-for="step in ragSteps"
+              v-for="step in chatFlowSteps"
               :key="step.label"
               class="rag-step reveal"
               :class="step.delay"
@@ -667,7 +667,7 @@ function goLogin() {
         Assistant
       </h2>
       <p class="cta-sub reveal d2">
-        Hệ thống Trợ lý ảo Quản lý Email Học vụ Thông minh — ứng dụng PhoBERT, RAG và Google API cho sinh viên
+        Hệ thống Trợ lý ảo Quản lý Email Học vụ Thông minh — ứng dụng PhoBERT, OpenRouter và Neon PostgreSQL cho sinh viên
         Trường Đại học Công nghệ Thông tin và Truyền thông Việt - Hàn
       </p>
       <div class="cta-btn-row reveal d3">

@@ -23,7 +23,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = PROJECT_ROOT / "model"
-DATA_PATH = PROJECT_ROOT / "data" / "data_synthetic_1000.csv"
+DATA_PATH = PROJECT_ROOT / "data" / "data_synthetic_4000.csv"
 FIG_DIR = PROJECT_ROOT / "docs" / "figures"
 
 VALID_LABELS = ("Urgent", "Info", "Spam")

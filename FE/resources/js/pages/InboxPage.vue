@@ -18,9 +18,13 @@ defineProps({
     type: Function,
     required: true,
   },
+  focusImapId: {
+    type: String,
+    default: '',
+  },
 });
 
-defineEmits(['fetch-inbox', 'change-days']);
+defineEmits(['fetch-inbox', 'change-days', 'focus-handled']);
 </script>
 
 <template>
@@ -29,7 +33,9 @@ defineEmits(['fetch-inbox', 'change-days']);
     :auth="auth"
     :loading="loading"
     :load-email-body="loadEmailBody"
+    :focus-imap-id="focusImapId"
     @fetch-inbox="$emit('fetch-inbox')"
     @change-days="$emit('change-days', $event)"
+    @focus-handled="$emit('focus-handled')"
   />
 </template>

@@ -1,10 +1,12 @@
 <script setup>
 
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import SenderAvatar from '../components/SenderAvatar.vue';
 
 import { useI18n } from '../composables/useI18n';
+import { apiBaseUrl } from '../services/apiClient';
+import { fetchModelEvalFiguresRequest, regenerateModelFiguresRequest } from '../services/assistantService';
 
 import {
   buildCompactTimelineFromGoogleEvents,
@@ -63,6 +65,54 @@ const props = defineProps({
 const emit = defineEmits(['fetch-inbox', 'switch-tab']);
 
 const { locale, t } = useI18n();
+
+const mplFigures = ref([]);
+const mplDataset = ref('data_synthetic_4000.csv');
+const mplLoading = ref(false);
+const mplRegenerating = ref(false);
+const mplError = ref('');
+
+const mplApiOrigin = apiBaseUrl.replace(/\/api\/?$/, '');
+
+function figureSrc(figure) {
+  if (!figure?.available) {
+    return '';
+  }
+  const version = figure.updated_at ? encodeURIComponent(figure.updated_at) : Date.now();
+  return `${mplApiOrigin}${figure.url}?v=${version}`;
+}
+
+async function loadMatplotlibFigures() {
+  mplLoading.value = true;
+  mplError.value = '';
+  try {
+    const { data } = await fetchModelEvalFiguresRequest();
+    mplDataset.value = data?.dataset || mplDataset.value;
+    mplFigures.value = data?.figures || [];
+  } catch {
+    mplError.value = t('dashboard.matplotlibUnavailable');
+    mplFigures.value = [];
+  } finally {
+    mplLoading.value = false;
+  }
+}
+
+async function regenerateMatplotlibFigures() {
+  mplRegenerating.value = true;
+  mplError.value = '';
+  try {
+    await regenerateModelFiguresRequest();
+    await loadMatplotlibFigures();
+  } catch {
+    mplError.value = t('dashboard.matplotlibUnavailable');
+  } finally {
+    mplRegenerating.value = false;
+  }
+}
+
+onMounted(() => {
+  loadMatplotlibFigures();
+});
 
 
 
@@ -640,6 +690,57 @@ function emailPreviewLine(email) {
           </div>
 
         </div>
+
+      </section>
+
+      <section class="dash-card dash-card--span-12 dash-mpl-section">
+
+        <div class="dash-card-head">
+
+          <div>
+
+            <h2 class="dash-card-title">{{ t('dashboard.matplotlibEval') }}</h2>
+
+            <p class="dash-mpl-sub">{{ t('dashboard.matplotlibSub', { dataset: mplDataset }) }}</p>
+
+          </div>
+
+          <button
+            type="button"
+            class="dash-link-btn dash-mpl-regen-btn"
+            :disabled="mplRegenerating || mplLoading"
+            @click="regenerateMatplotlibFigures"
+          >
+            {{ mplRegenerating ? t('dashboard.matplotlibRegenerating') : t('dashboard.matplotlibRegenerate') }}
+          </button>
+
+        </div>
+
+        <p v-if="mplError" class="dash-mpl-error">{{ mplError }}</p>
+
+        <p v-else-if="mplLoading" class="dash-mpl-meta">{{ t('dashboard.matplotlibRegenerating') }}</p>
+
+        <div v-else class="dash-mpl-grid">
+
+          <figure
+            v-for="figure in mplFigures"
+            :key="figure.id"
+            class="dash-mpl-figure"
+          >
+            <img
+              v-if="figure.available"
+              :src="figureSrc(figure)"
+              :alt="figure.title"
+              class="dash-mpl-img"
+              loading="lazy"
+            >
+            <p v-else class="dash-mpl-placeholder">{{ t('dashboard.matplotlibUnavailable') }}</p>
+            <figcaption class="dash-mpl-caption">{{ figure.title }}</figcaption>
+          </figure>
+
+        </div>
+
+        <p class="dash-mpl-meta">{{ t('dashboard.matplotlibTool') }}</p>
 
       </section>
 

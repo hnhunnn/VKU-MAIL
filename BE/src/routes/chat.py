@@ -50,8 +50,7 @@ async def chat_email_list(payload: ChatEmailListRequest) -> ChatEmailListRespons
         emails=[ChatEmailItem(**item) for item in emails],
         days=payload.days,
     )
-
-
+ 
 @router.post("/chat/compose-draft", response_model=ChatComposeDraftResponse)
 async def chat_compose_draft(payload: ChatComposeDraftRequest) -> ChatComposeDraftResponse:
     session = get_session_credentials(payload.session_token)

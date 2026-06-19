@@ -59,3 +59,19 @@ export function fetchChatComposeDraftRequest(payload) {
 export function fetchChatCalendarDraftRequest(payload) {
   return apiClient.post('/chat/calendar-draft', payload, { timeout: 90000 });
 }
+
+export function loadProfileRequest(payload) {
+  return apiClient.post('/profile/load', payload);
+}
+
+export function saveProfileRequest(payload) {
+  return apiClient.post('/profile/save', payload);
+}
+
+export function fetchModelEvalFiguresRequest() {
+  return apiClient.get('/model/eval-figures');
+}
+
+export function regenerateModelFiguresRequest() {
+  return apiClient.post('/model/regenerate-figures', null, { timeout: 300000 });
+}

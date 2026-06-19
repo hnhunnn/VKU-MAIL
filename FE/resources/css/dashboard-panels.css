@@ -73,8 +73,14 @@
 }
 
 .vku-app .dash-main .email-item:hover,
-.vku-app .dash-main .email-item.expanded {
+.vku-app .dash-main .email-item.expanded,
+.vku-app .dash-main .email-item.email-item--focused {
   background: rgba(255, 255, 255, 0.05);
+}
+
+.vku-app .dash-main .email-item.email-item--focused {
+  outline: 1px solid rgba(139, 92, 246, 0.55);
+  outline-offset: 0;
 }
 
 .vku-app .dash-main .email-subject {
@@ -203,7 +209,8 @@
 }
 
 .vku-app--day .dash-main .email-item:hover,
-.vku-app--day .dash-main .email-item.expanded {
+.vku-app--day .dash-main .email-item.expanded,
+.vku-app--day .dash-main .email-item.email-item--focused {
   background: #fff7ed;
 }
 

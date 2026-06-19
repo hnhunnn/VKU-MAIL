@@ -75,6 +75,7 @@ const dragState = ref(null);
 const didDrag = ref(false);
 
 const suggestions = [
+  { type: 'today', labelKey: 'chat.todayBriefAction' },
   { type: 'list', labelKey: 'chat.weekListAction' },
   { type: 'compose', labelKey: 'chat.composeAction' },
   { type: 'calendar', labelKey: 'chat.calendarAction' },
@@ -298,6 +299,7 @@ async function replyToMessage() {
     draftId: message.draftId || null,
     emailDraft: message.emailDraft || null,
     calendarDraft: message.calendarDraft || null,
+    pickableEmails: message.pickableEmails || [],
   };
   closeContextMenu();
   await nextTick();
@@ -329,6 +331,10 @@ function onDocumentKeydown(event) {
 }
 
 function useSuggestion(item) {
+  if (item.type === 'today') {
+    emit('send', t('chat.todayBriefRequest'));
+    return;
+  }
   if (item.type === 'list') {
     emit('list-week-emails');
     return;
@@ -432,7 +438,7 @@ onUnmounted(() => {
           <div class="chat-float-suggestions">
             <button
               v-for="(item, suggestionIndex) in suggestions"
-              :key="item.type === 'list' ? 'week-list' : item.type === 'compose' ? 'compose-draft' : item.type === 'calendar' ? 'calendar-draft' : item.text"
+              :key="item.type === 'today' ? 'today-brief' : item.type === 'list' ? 'week-list' : item.type === 'compose' ? 'compose-draft' : item.type === 'calendar' ? 'calendar-draft' : item.text"
               type="button"
               class="chat-float-suggestion"
               :disabled="loading"
@@ -574,6 +580,8 @@ onUnmounted(() => {
                 class="chat-pickable-item"
                 :class="{ 'chat-pickable-item--active': selectedEmail?.imap_id === email.imap_id }"
                 :disabled="loading"
+                :title="t('chat.openInInbox')"
+                :aria-label="t('chat.openInInbox')"
                 @click="pickEmail(email)"
               >
                 <span class="chat-source-label" :data-label="email.label">{{ email.label }}</span>

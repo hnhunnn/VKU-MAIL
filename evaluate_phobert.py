@@ -21,7 +21,7 @@ VALID_LABELS = ("Urgent", "Info", "Spam")
 LABEL_MAP = {0: "Urgent", 1: "Info", 2: "Spam"}
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODEL_DIR = PROJECT_ROOT / "model"
-DEFAULT_DATA_PATH = PROJECT_ROOT / "data" / "data_synthetic_1000.csv"
+DEFAULT_DATA_PATH = PROJECT_ROOT / "data" / "data_synthetic_4000.csv"
 
 # Previous evaluation on data_processed.csv (for comparison section).
 LEGACY_EVAL = {
@@ -202,7 +202,7 @@ def format_report(
                 f"{current_accuracy:.2f}% | {current_macro_f1:.4f} | "
                 "Synthetic training set; balanced classes. |",
                 "",
-                "**Primary metric for thesis/demo:** results on `data_synthetic_1000.csv`.",
+                "**Primary metric for thesis/demo:** results on `data_synthetic_4000.csv`.",
                 "",
             ]
         )
@@ -216,7 +216,7 @@ def parse_args() -> argparse.Namespace:
         "--data-path",
         type=Path,
         default=DEFAULT_DATA_PATH,
-        help="Path to CSV dataset (default: data/data_synthetic_1000.csv)",
+        help="Path to CSV dataset (default: data/data_synthetic_4000.csv)",
     )
     parser.add_argument(
         "--output",

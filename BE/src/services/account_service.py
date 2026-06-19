@@ -1,9 +1,11 @@
 import secrets
 from typing import Any, Dict, Optional, Tuple
 
+from src.repositories import profile_repository
 from src.repositories import session_repository
 from src.services.email_service import verify_login
 from src.services.chat_service import clear_chat_history
+from src.services.profile_service import normalize_profile
 from src.services.session_store import persist_session
 
 
@@ -56,6 +58,7 @@ def get_session_credentials(session_token: str) -> Optional[Dict[str, Any]]:
     if session is None:
         return None
     session["session_token"] = session_token
+    session["student_profile"] = profile_repository.get_profile_by_email(session.get("email", ""))
     return session
 
 
@@ -70,3 +73,13 @@ def attach_google_oauth(session_token: str, oauth_data: Dict[str, Any]) -> None:
     session = require_session(session_token)
     session["google_oauth"] = oauth_data
     persist_session(session_token, session)
+
+
+def get_student_profile(session_token: str) -> Dict[str, str]:
+    session = require_session(session_token)
+    return profile_repository.get_profile_by_email(session["email"])
+
+
+def update_student_profile(session_token: str, profile: Dict[str, Any]) -> Dict[str, str]:
+    session = require_session(session_token)
+    return profile_repository.save_profile_by_email(session["email"], normalize_profile(profile))

@@ -12,3 +12,6 @@ tzdata
 sqlalchemy>=2.0
 psycopg2-binary
 cryptography
+matplotlib>=3.8
+pandas>=2.0
+scikit-learn>=1.3

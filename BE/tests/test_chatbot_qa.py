@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import httpx
@@ -11,14 +12,20 @@ from fastapi.testclient import TestClient
 from src.config.settings import settings
 from src.main import create_app
 from src.services.chat_calendar_service import is_calendar_intent
-from src.services.chat_compose_service import is_compose_intent
+from src.services.chat_compose_service import _apply_reply_defaults, is_compose_intent
 from src.services.chat_service import (
     _fallback_answer,
     _focused_metadata_answer,
+    _strip_reply_quote,
+    build_today_brief_reply,
+    build_urgent_week_brief_reply,
     is_llm_configured,
+    is_today_brief_intent,
+    is_urgent_week_brief_intent,
     is_week_list_intent,
 )
 from src.services.openrouter_service import generate_text_with_fallback
+from src.utils.date_utils import VN_TZ
 
 
 # --- Intent classification (REG-01, REG-03, CMP-08) ---
@@ -30,6 +37,7 @@ COMPOSE_CASES = [
     ("mail này ai gửi", False),
     ("Viết mail xin nghỉ gửi giảng viên", True),
     ("soạn mail xin nghỉ", True),
+    ("viết mail xác nhận ư", True),
     ("gửi mail cho thầy", True),
     ("hãy gửi mail cho thầy", True),
 ]
@@ -38,6 +46,23 @@ WEEK_LIST_CASES = [
     ("Cho tôi xem tất cả mail trong tuần", True),
     ("Danh sách mail tuần này", True),
     ("tóm tắt mail này", False),
+]
+
+TODAY_BRIEF_CASES = [
+    ("hôm nay có thông báo gì không", True),
+    ("thông báo hôm nay", True),
+    ("hôm nay có mail gì", True),
+    ("lịch hôm nay có gì", False),
+    ("tóm tắt mail này", False),
+]
+
+URGENT_WEEK_BRIEF_CASES = [
+    ("tuần này có email khẩn cấp nào không", True),
+    ("Tuần này có email khẩn nào không?", True),
+    ("email urgent tuần này", True),
+    ("có mail khẩn nào không", True),
+    ("tóm tắt mail khẩn này", False),
+    ("Cho tôi xem tất cả mail trong tuần", False),
 ]
 
 CALENDAR_CASES = [
@@ -58,6 +83,100 @@ def test_compose_intent_classification(text: str, expected: bool) -> None:
 @pytest.mark.parametrize("text,expected", WEEK_LIST_CASES)
 def test_week_list_intent_classification(text: str, expected: bool) -> None:
     assert is_week_list_intent(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", TODAY_BRIEF_CASES)
+def test_today_brief_intent_classification(text: str, expected: bool) -> None:
+    assert is_today_brief_intent(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", URGENT_WEEK_BRIEF_CASES)
+def test_urgent_week_brief_intent_classification(text: str, expected: bool) -> None:
+    assert is_urgent_week_brief_intent(text) is expected
+
+
+@patch("src.services.chat_service._list_session_emails")
+def test_today_brief_reply_groups_by_label(mock_list_emails) -> None:
+    mock_list_emails.return_value = [
+        {
+            "imap_id": "1",
+            "subject": "Urgent tuition",
+            "label": "Urgent",
+            "time": "Thu, 19 Jun 2026 08:00:00 +0700",
+            "sender_name": "Finance",
+            "sender_email": "finance@vku.udn.vn",
+        },
+        {
+            "imap_id": "2",
+            "subject": "Info survey",
+            "label": "Info",
+            "time": "Thu, 19 Jun 2026 09:30:00 +0700",
+            "sender_name": "CTSV",
+            "sender_email": "ctsv@vku.udn.vn",
+        },
+        {
+            "imap_id": "3",
+            "subject": "Yesterday mail",
+            "label": "Info",
+            "time": "Wed, 18 Jun 2026 09:30:00 +0700",
+            "sender_name": "Old",
+            "sender_email": "old@vku.udn.vn",
+        },
+    ]
+
+    with patch("src.services.chat_service.datetime") as mock_datetime:
+        mock_datetime.now.return_value = datetime(2026, 6, 19, 10, 0, tzinfo=VN_TZ)
+        answer, pickable, mode = build_today_brief_reply("token")
+
+    assert mode == "list"
+    assert len(pickable) == 2
+    assert "Urgent tuition" in answer
+    assert "Info survey" in answer
+    assert "Yesterday mail" not in answer
+    assert "Khẩn / Urgent" in answer
+    assert "Thông tin / Info" in answer
+
+
+@patch("src.services.chat_service._list_session_emails")
+def test_urgent_week_brief_reply_lists_only_urgent(mock_list_emails) -> None:
+    mock_list_emails.return_value = [
+        {
+            "imap_id": "1",
+            "subject": "Urgent tuition",
+            "label": "Urgent",
+            "time": "Thu, 19 Jun 2026 08:00:00 +0700",
+            "sender_name": "Finance",
+            "sender_email": "finance@vku.udn.vn",
+        },
+        {
+            "imap_id": "2",
+            "subject": "Info survey",
+            "label": "Info",
+            "time": "Thu, 19 Jun 2026 09:30:00 +0700",
+            "sender_name": "CTSV",
+            "sender_email": "ctsv@vku.udn.vn",
+        },
+        {
+            "imap_id": "3",
+            "subject": "Old urgent",
+            "label": "Urgent",
+            "time": "Wed, 10 Jun 2026 09:30:00 +0700",
+            "sender_name": "Old",
+            "sender_email": "old@vku.udn.vn",
+        },
+    ]
+
+    with patch("src.services.chat_service.datetime") as mock_datetime:
+        mock_datetime.now.return_value = datetime(2026, 6, 19, 10, 0, tzinfo=timezone.utc)
+        answer, pickable, mode = build_urgent_week_brief_reply("token")
+
+    assert mode == "list"
+    assert len(pickable) == 1
+    assert pickable[0]["imap_id"] == "1"
+    assert "Urgent tuition" in answer
+    assert "Info survey" not in answer
+    assert "Old urgent" not in answer
+    assert "email khẩn (Urgent)" in answer
 
 
 @pytest.mark.parametrize("text,expected", CALENDAR_CASES)
@@ -94,6 +213,36 @@ def test_focused_summary_fallback() -> None:
 
 def test_compose_intent_does_not_trigger_on_sender_question() -> None:
     assert is_compose_intent("ai là người gửi mail này") is False
+
+
+def test_reply_quote_does_not_trigger_today_brief_on_compose() -> None:
+    quoted = (
+        '[Trả lời: "Hôm nay (19/06/2026) có 1 email trong hộp thư đã đồng bộ"]\n'
+        "viết mail xác nhận ư"
+    )
+    intent = _strip_reply_quote(quoted)
+    assert is_today_brief_intent(intent) is False
+    assert is_compose_intent(intent) is True
+
+
+def test_apply_reply_defaults_sets_recipient_and_subject() -> None:
+    draft = {
+        "to_email": "",
+        "to_name": "",
+        "subject": "Xác nhận thông tin sinh viên",
+        "body": "Nội dung",
+        "summary": "Tóm tắt",
+    }
+    reply_context = {
+        "subject": "Fwd: Xin phép nghỉ học",
+        "sender_name": "quoc bao",
+        "sender_email": "bao.test@vku.udn.vn",
+        "body": "Xin phép nghỉ buổi chiều",
+    }
+    result = _apply_reply_defaults(draft, reply_context)
+    assert result["to_email"] == "bao.test@vku.udn.vn"
+    assert result["to_name"] == "quoc bao"
+    assert result["subject"] == "Re: Fwd: Xin phép nghỉ học"
 
 
 # --- API routes (API-01, AUTH-01 partial) ---
