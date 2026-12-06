@@ -197,6 +197,7 @@ def draft_compose_email(
         raise ValueError("Instruction cannot be empty.")
 
     student_email = session.get("email", "")
+    # GHI CHÚ: Lấy hồ sơ sinh viên (StudentProfile) bao gồm Tên, MSSV, Lớp để tự động điền chữ ký/nội dung thư học vụ
     student_profile = session.get("student_profile")
     reply_context: Optional[Dict[str, Any]] = None
     if previous_draft:
@@ -208,7 +209,9 @@ def draft_compose_email(
             if source is None:
                 raise ValueError("Không tìm thấy email tham chiếu. Hãy chọn lại email.")
             reply_context = _fetch_email_context(session, source)
+        # GHI CHÚ: Dựng prompt tích hợp thông tin mẫu thư học vụ VKU và hồ sơ cá nhân sinh viên
         prompt = _build_compose_prompt(student_email, cleaned, reply_context, student_profile)
+    # GHI CHÚ: Gọi LLM qua OpenRouter API để soạn thảo email và trả về dạng JSON (to_email, subject, body, summary)
     raw = generate_text_with_fallback(
         prompt,
         settings.openrouter_api_key,

@@ -95,6 +95,8 @@ def _smtp_authenticate(
 
 def verify_login(username: str, password: str) -> Tuple[bool, str]:
     try:
+        # GHI CHÚ: Kết nối để kiểm tra đăng nhập (Verify Login)
+        # Trong hàm verify_login, hệ thống khởi tạo kết nối IMAP SSL đến máy chủ Gmail để xác thực tài khoản:
         mail = imaplib.IMAP4_SSL("imap.gmail.com")
         mail.login(username, password)
         mail.logout()
@@ -310,6 +312,7 @@ def _finalize_email(imap_id: str, parsed: Dict[str, str], label: str, confidence
     subject = parsed["subject"]
     body = parsed["body"]
     full_text = f"{subject} {body[:CLASSIFY_BODY_LIMIT]}"
+    # GHI CHÚ: Nếu nhãn là 'Urgent', sử dụng Regex trích xuất Deadline và Số tiền từ tiêu đề + trích đoạn nội dung
     extracted = extract_info(full_text) if label == "Urgent" else {"deadline": [], "money": []}
     search_query = f'subject:"{subject}"'
     return {
@@ -349,12 +352,15 @@ def fetch_emails(
 
 ) -> List[Dict]:
 
+    # GHI CHÚ: Kết nối để tải danh sách và phân loại Email
+    # Trong hàm fetch_emails, hệ thống thiết lập kết nối, xác thực (hỗ trợ cả mật khẩu ứng dụng lẫn Google OAuth), và chọn hộp thư đến (INBOX):
     mail = imaplib.IMAP4_SSL("imap.gmail.com")
     _imap_authenticate(mail, username, password, session)
     mail.select("INBOX")
 
 
 
+    # GHI CHÚ: Giới hạn thời gian đồng bộ để chỉ lấy các email trong vòng N ngày gần nhất (days=7) để đảm bảo tốc độ tải
     since_date = (datetime.now() - timedelta(days=max(0, days - 1))).strftime("%d-%b-%Y")
 
     status, messages = mail.search(None, f'(SINCE "{since_date}")')
@@ -401,8 +407,10 @@ def fetch_emails(
 
     if parsed_rows:
 
+        # GHI CHÚ: Chuẩn bị văn bản đầu vào cho bộ phân loại (tiêu đề + một phần nội dung email)
         classify_texts = [f"{row[1]['subject']} {row[1]['body'][:CLASSIFY_BODY_LIMIT]}" for row in parsed_rows]
 
+        # GHI CHÚ: Đưa qua mô hình PhoBERT phân loại nhãn hàng loạt (predict_labels_batch)
         labels = predict_labels_batch(classify_texts)
 
         for (imap_id, parsed), (label, confidence) in zip(parsed_rows, labels):
@@ -428,6 +436,8 @@ def fetch_email_body(
     imap_id: str,
     session: Optional[Dict[str, Any]] = None,
 ) -> str:
+    # GHI CHÚ: Kết nối để tải nội dung Email chi tiết (Realtime Body Fetch)
+    # Trong hàm fetch_email_body (được dùng khi Chatbot cần lấy nội dung chi tiết thời gian thực để làm ngữ cảnh RAG):
     mail = imaplib.IMAP4_SSL("imap.gmail.com")
     try:
         _imap_authenticate(mail, username, password, session)
@@ -473,6 +483,8 @@ def send_email(
             part.add_header("Content-Disposition", f'attachment; filename="{attachment_name}"')
             msg.attach(part)
 
+        # GHI CHÚ: Kết nối để Gửi Email (SMTP)
+        # Trong hàm send_email, thay vì dùng IMAP, hệ thống kết nối tới máy chủ gửi thư của Gmail qua giao thức SMTP (cổng 587) và kích hoạt mã hóa TLS:
         server = smtplib.SMTP("smtp.gmail.com", 587)
         server.starttls()
         _smtp_authenticate(server, username, password, session)

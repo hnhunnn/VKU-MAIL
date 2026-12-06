@@ -82,6 +82,7 @@ def _load_model_once() -> None:
 
     try:
 
+        # GHI CHÚ: Nạp bộ tách từ (Tokenizer) và mô hình PhoBERT đã tinh chỉnh từ thư mục 'model/' local
         _tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
 
         _model = AutoModelForSequenceClassification.from_pretrained(str(model_dir))
@@ -130,58 +131,30 @@ def _decode_batch(texts: List[str]) -> List[Tuple[str, float]]:
 
 
 
+    # GHI CHÚ: Tách từ tiếng Việt và mã hóa thành dạng Tensors cho PyTorch (độ dài tối đa 256 tokens)
     inputs = _tokenizer(
-
         texts,
-
         return_tensors="pt",
-
         padding=True,
-
         truncation=True,
-
         max_length=256,
-
     )
-
+    # GHI CHÚ: Chạy dự đoán trong chế độ inference_mode (tắt tính toán gradient để tối ưu hóa RAM/tốc độ)
     with torch.inference_mode():
-
         outputs = _model(**inputs)
-
+    # GHI CHÚ: Dùng Softmax đổi đầu ra thành xác suất lớp và Argmax lấy nhãn có xác suất lớn nhất (0: Urgent, 1: Info, 2: Spam)
     probs = torch.nn.functional.softmax(outputs.logits, dim=-1)
-
     indices = torch.argmax(probs, dim=-1)
-
-
-
     results: List[Tuple[str, float]] = []
-
     for row, idx in enumerate(indices):
-
         label = _label_map.get(int(idx.item()), "Info")
-
         confidence = float(probs[row, idx].item() * 100)
-
         results.append((label, confidence))
-
     return results
-
-
-
-
-
 def predict_label(text: str) -> Tuple[str, float]:
-
     results = _decode_batch([text])
-
     return results[0] if results else ("Info", 0.0)
-
-
-
-
-
 def predict_labels_batch(texts: List[str]) -> List[Tuple[str, float]]:
-
     return _decode_batch(texts)
 
 

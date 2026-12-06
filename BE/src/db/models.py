@@ -2,14 +2,14 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import DateTime, Float, ForeignKey, String, Text, UniqueConstraint, func, JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db.base import Base
 from src.utils.text_utils import gravatar_url
 
 
+# GHI CHÚ: Bảng lưu trữ hồ sơ học tập sinh viên VKU (MSSV, lớp, GV hướng dẫn...) phục vụ điền mẫu thư tự động
 class StudentProfile(Base):
     __tablename__ = "student_profiles"
 
@@ -51,7 +51,7 @@ class UserSession(Base):
     encrypted_app_password: Mapped[str | None] = mapped_column(Text, nullable=True)
     encrypted_google_oauth: Mapped[str | None] = mapped_column(Text, nullable=True)
     encrypted_oauth_code_verifier: Mapped[str | None] = mapped_column(Text, nullable=True)
-    synced_deadline_keys: Mapped[dict] = mapped_column(JSONB, default=dict)
+    synced_deadline_keys: Mapped[dict] = mapped_column(JSON, default=dict)
     last_synced_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
     inbox_cache_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -78,8 +78,8 @@ class EmailMetadata(Base):
     received_at: Mapped[str] = mapped_column(String(128), default="")
     label: Mapped[str] = mapped_column(String(16), default="Info")
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
-    deadlines: Mapped[list] = mapped_column(JSONB, default=list)
-    money: Mapped[list] = mapped_column(JSONB, default=list)
+    deadlines: Mapped[list] = mapped_column(JSON, default=list)
+    money: Mapped[list] = mapped_column(JSON, default=list)
     gmail_link: Mapped[str] = mapped_column(Text, default="")
     sender_name: Mapped[str] = mapped_column(String(255), default="")
     sender_email: Mapped[str] = mapped_column(String(320), default="")

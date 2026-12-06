@@ -305,7 +305,7 @@ def _is_spam_email(email_meta: Dict[str, Any]) -> bool:
 
 
 def _pick_relevant_emails(question: str, emails: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Chọn tối đa MAX_CONTEXT_EMAILS mail phù hợp nhất với câu hỏi."""
+    # GHI CHÚ: Để tránh AI bịa thông tin, hệ thống chỉ chọn các email cục bộ có sẵn làm ngữ cảnh (RAG local)
     if not emails:
         return []
 
@@ -333,7 +333,7 @@ def _fetch_email_context(
     session: Dict[str, Any],
     email_meta: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Gộp metadata + tải body từ Gmail (cắt BODY_SNIPPET_LIMIT ký tự)."""
+    # GHI CHÚ: Tải nội dung thư (body) thời gian thực từ Gmail (realtime IMAP fetch) phục vụ cho LLM, cam kết không lưu body vào database
     imap_id = email_meta.get("imap_id", "")
     body = ""
     if imap_id:

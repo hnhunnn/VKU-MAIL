@@ -91,11 +91,13 @@ async def chat_compose_draft(payload: ChatComposeDraftRequest) -> ChatComposeDra
 
 @router.post("/chat/calendar-draft", response_model=ChatCalendarDraftResponse)
 async def chat_calendar_draft(payload: ChatCalendarDraftRequest) -> ChatCalendarDraftResponse:
+    # 1. Xác thực session_token từ Frontend để lấy phiên thông tin xác thực
     session = get_session_credentials(payload.session_token)
     if session is None:
         raise HTTPException(status_code=401, detail="Session expired. Please login again.")
 
     try:
+        # 2. Định dạng lại bản nháp cũ được Frontend gửi lên (nếu có) để phục vụ việc chỉnh sửa lịch cũ qua Chatbot
         previous = None
         if payload.previous_draft is not None:
             previous = {
@@ -105,6 +107,7 @@ async def chat_calendar_draft(payload: ChatCalendarDraftRequest) -> ChatCalendar
                 "end": payload.previous_draft.end,
                 "all_day": payload.previous_draft.all_day,
             }
+        # 3. Thực hiện chạy hàm draft_calendar_event trong một thread phụ để tránh làm nghẽn Event Loop của FastAPI khi gọi API OpenRouter
         result = await asyncio.to_thread(
             draft_calendar_event,
             session,
@@ -112,12 +115,14 @@ async def chat_calendar_draft(payload: ChatCalendarDraftRequest) -> ChatCalendar
             payload.focus_imap_id,
             previous,
         )
+        # 4. Kiểm tra xem tài khoản sinh viên đã được liên kết với Google Calendar chưa
         connected = bool(calendar_service.get_calendar_status(session).get("connected"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Calendar draft failed.") from exc
 
+    # 5. Trả về cấu trúc bản nháp lịch và cờ trạng thái kết nối lịch cho Frontend
     return ChatCalendarDraftResponse(
         summary=result["summary"],
         draft=ChatCalendarDraft(
